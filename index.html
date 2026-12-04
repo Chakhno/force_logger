@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Force Logger</title>
+<meta name="theme-color" content="#00a862">
+<meta name="description" content="Log a PASCO wireless force sensor over Bluetooth, zeroed for the sensor's tilt.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* VOICE work: a lab instrument, calm and exact, that shows its working
+   IDEA a bench force gauge with its calibration certificate open beside it
+   PICTURE force-with-nothing-attached plotted against tilt, the fitted curve through it, and a strip of the tilts covered
+   COLOUR white ground, ink #0b0b10, signal green #00a862, mist #eafaf2; night #07130d
+   TYPE Space Grotesk 500 for readouts and titles + Inter for everything else
+   LAYOUT laptop: steps in a left column, readouts across the top right, chart and results below; narrow: steps above */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e8f3ee);--ink2:light-dark(#4d5a55,#9fb3aa);--mist:light-dark(#eafaf2,#0d2219);--line:light-dark(#d6e4dd,#1d3a2d);--green:light-dark(#00a862,#2fd18a);--greenink:light-dark(#ffffff,#05140d);--raw:light-dark(#a7b2ad,#4f6a5e);--warn:light-dark(#b3261e,#ff8a80);--field:light-dark(#ffffff,#0a1b13);--live:light-dark(#d9480f,#ffa94d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,.big,.num{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:500;letter-spacing:-.02em}
+.app{display:grid;grid-template-columns:350px minmax(0,1fr);grid-template-rows:minmax(0,100%);height:100%;overflow:hidden}
+aside{background:var(--mist);border-right:1px solid var(--line);overflow-y:auto;min-height:0;padding:18px 18px 28px}
+aside h1{font-size:26px;line-height:1.05;margin:0 0 4px}
+.sub{color:var(--ink2);font-size:13px;margin:0 0 12px;overflow-wrap:anywhere}
+.step{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:10px}
+.step h2{font-size:16px;margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--raw);flex:none}
+.dot.ok{background:var(--green)}
+.dot.bad{background:var(--warn)}
+.dot.live{background:var(--live)}
+.step p,.step ol{margin:4px 0 8px;font-size:13px;color:var(--ink2)}
+.step ol{padding-left:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=text],select{font:16px Inter,system-ui,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px}
+input[type=text]:focus,select:focus,button:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+#sensorId{width:130px;font-variant-numeric:tabular-nums}
+#runName{flex:1;min-width:150px}
+button{font:600 14px Inter,system-ui,sans-serif;min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--green)}
+button.go{background:var(--green);border-color:var(--green);color:var(--greenink)}
+button:disabled{opacity:.45;cursor:default}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--ink);margin:6px 0}
+.check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--green);flex:none}
+.note{font-size:13px;margin:6px 0 0;color:var(--ink)}
+.saved{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px;background:var(--mist)}
+.saved select,.runs select{flex:1 1 100%;min-width:0}
+.runs{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.note.err,.err{color:var(--warn)}
+.devs button{font-weight:500;font-variant-numeric:tabular-nums}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13px;margin:6px 0 0}
+.kv b{font-weight:500;color:var(--ink2)}
+.kv span{font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100%;min-height:0;overflow:hidden;padding:14px 20px 10px;gap:10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:36px;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.status{font-size:13px;color:var(--ink2);margin-left:auto;display:flex;align-items:center;gap:8px}
+.readout{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 28px}
+.big{font-size:clamp(42px,6.4vw,74px);line-height:.95;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big small{font-size:.4em;color:var(--ink2);margin-left:6px}
+.cap{font-size:13px;color:var(--ink2)}
+.stat{display:flex;flex-direction:column}
+.stat .num{font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.view{display:grid;gap:10px;min-height:0}
+#calView{grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);grid-template-rows:minmax(0,1fr) auto}
+#measView{grid-template-rows:auto minmax(0,1fr)}
+.fig{position:relative;border:1px solid var(--line);border-radius:10px;min-height:260px;overflow:hidden}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--ink2);padding:24px;pointer-events:none;font-size:14px}
+.legend{position:absolute;right:12px;top:8px;display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--ink2);pointer-events:none}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.legend i.d{width:7px;height:7px;border-radius:50%}
+#figCal .legend{left:12px;justify-content:flex-end}
+#figCal .legend .ttl{margin-right:auto;color:var(--ink)}
+.res{border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;min-height:0;font-size:13px}
+.res .acts{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.res h2{font-size:17px;margin:0 0 6px}
+.eq{font:500 15px "Space Grotesk",Inter,sans-serif;background:var(--mist);border-radius:8px;padding:8px 10px;margin:6px 0;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;margin-top:8px;font-size:12.5px}
+th,td{padding:3px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--ink2)}
+th:first-child,td:first-child{text-align:left}
+.cover{grid-column:1/-1}
+.strip{position:relative;display:grid;grid-template-columns:repeat(36,minmax(0,1fr));gap:2px;height:22px}
+.strip i{border-radius:2px;background:var(--line)}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-top:2px}
+.mark{position:absolute;top:-5px;width:2px;height:32px;background:var(--live);transform:translateX(-1px);display:none}
+.range{position:absolute;top:-3px;height:28px;border:2px solid var(--green);border-radius:4px;display:none}
+details{font-size:13px}
+summary{cursor:pointer;color:var(--ink2);padding:2px 0}
+pre{margin:6px 0 0;max-height:150px;overflow:auto;background:var(--mist);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+pre .e{color:var(--warn)}
+.banner{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--green);color:var(--greenink);border-radius:10px;padding:8px 8px 8px 12px;font-size:13px;font-weight:500;margin-top:10px}
+.banner button{min-height:32px;padding:4px 12px}
+.foot{font-size:12px;color:var(--ink2);margin:14px 2px 0}
+.foot a{color:inherit}
+.step .sm{min-height:34px;padding:5px 10px;font-weight:500}
+.hide{display:none!important}
+@media(max-width:1100px){#calView{grid-template-columns:1fr;grid-template-rows:minmax(0,1.3fr) minmax(0,1fr) auto}#calView .fig{min-height:0}}
+@media(max-width:900px){body{overflow:auto}.app{grid-template-columns:1fr;grid-template-rows:auto;height:auto;overflow:visible}aside{border-right:0;border-bottom:1px solid var(--line);overflow:visible}main{height:auto;overflow:visible}#calView{grid-template-rows:auto auto auto}.fig{min-height:320px}.res{max-height:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <h1>Force Logger</h1>
+  <p class="sub">PASCO wireless force sensor over Bluetooth, zeroed for the sensor's tilt about the knob axis. Calibrations and runs stay in this browser on this computer.</p>
+  <div id="update" class="banner hide"><span>A new version is ready.</span><button id="updBtn">Reload</button></div>
+
+  <div class="step">
+    <h2><span class="dot" id="dotSensor"></span>1. Sensor</h2>
+    <div class="row"><button class="go" id="connBtn">Connect sensor</button><button id="discBtn" class="hide">Disconnect</button></div>
+    <label class="check"><input type="checkbox" id="demo"> Demo mode: use a simulated sensor</label>
+    <p class="note" id="sensorMsg">Switch the sensor on, press Connect and pick it from the list. Its 6-digit ID is printed on the case. Close SPARKvue first.</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="dot" id="dotCal"></span>2. Calibrate</h2>
+    <div class="saved hide" id="savedBox">
+      <p class="note" id="savedMsg" style="margin-top:0"></p>
+      <div class="row" style="margin-top:8px"><select id="calHist" aria-label="Saved calibrations"></select></div>
+      <div class="row" style="margin-top:6px"><button class="sm" id="useHist">Use this one</button><button class="sm" id="expCal">Export</button><button class="sm" id="impCal">Import</button><button class="sm" id="delCal">Delete</button></div>
+    </div>
+    <button class="sm hide" id="impCal0">Import a calibration file</button>
+    <input type="file" id="impFile" accept=".json,application/json" class="hide">
+    <ol>
+      <li>Mount the sensor on the wrench as it will be used. Nothing may touch it.</li>
+      <li>Press Start and hold still for 2 s.</li>
+      <li>Turn the wrench slowly through every angle it will reach, both ways, a few times.</li>
+      <li>Press Finish, read the results, then Save.</li>
+    </ol>
+    <div class="row"><button class="go" id="calBtn" disabled>Start calibration</button><button id="calCancel" class="hide">Cancel</button></div>
+    <div class="kv" id="calLive"></div>
+    <div class="row hide" id="calDecide" style="margin-top:8px"><button class="go" id="calSave">Save calibration</button><button id="calDiscard">Discard</button></div>
+    <p class="note" id="calMsg"></p>
+    <div class="row" style="margin-top:6px"><button id="checkBtn" disabled>Check calibration</button></div>
+    <p class="note" id="checkMsg">Check streams live: turn the unloaded sensor and the force should stay near 0 at every tilt.</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="dot" id="dotRun"></span>3. Measure</h2>
+    <div class="row"><input type="text" id="runName" aria-label="Run name" autocomplete="off"><button class="go" id="startBtn" disabled>Start</button></div>
+    <label class="check"><input type="checkbox" id="rezero" checked> Re-zero for 1.5 s at the start (sensor still and unloaded). Keep this on: the sensor's zero shifts a little each time it is switched on. The tilt curve is kept.</label>
+    <p class="note" id="startHint"></p>
+    <p class="note" id="runMsg"></p>
+    <button class="go hide" id="dlRun">Download CSV</button>
+    <div class="runs hide" id="runsBox">
+      <p class="note" style="margin-top:0">Saved runs</p>
+      <div class="row" style="margin-top:6px"><select id="runHist" aria-label="Saved runs"></select></div>
+      <div class="row" style="margin-top:6px"><button class="sm" id="dlHist">Download CSV</button><button class="sm" id="delRun">Delete</button></div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:12px"><button class="hide" id="installBtn">Install as app</button></div>
+  <p class="foot"><span id="ver"></span> · Works in Chrome and Edge. Not made or endorsed by PASCO scientific; see the <a href="https://github.com/Chakhno/force_logger#readme">read-me</a>.</p>
+</aside>
+
+<main>
+  <div class="bar">
+    <div class="seg" role="group" aria-label="View"><button id="vCal" aria-pressed="true">Calibration</button><button id="vMeas" aria-pressed="false">Measurement</button></div>
+    <div class="status"><span class="dot" id="dotStream"></span><span id="streamMsg">Not connected</span><button id="stopBtn" disabled>Stop</button></div>
+  </div>
+  <div class="readout">
+    <div><div class="cap" id="bigCap">Force</div><div class="big" id="big">–<small>N</small></div></div>
+    <div class="stat"><span class="cap">Tilt about knob axis</span><span class="num" id="sTilt">–</span></div>
+    <div class="stat"><span class="cap">Raw reading</span><span class="num" id="sRaw">–</span></div>
+    <div class="stat"><span class="cap">Zero at this tilt</span><span class="num" id="sZero">–</span></div>
+    <div class="stat"><span class="cap">Samples/s</span><span class="num" id="sRate">–</span></div>
+  </div>
+
+  <section class="view" id="calView">
+    <div class="fig" id="figCal">
+      <canvas id="cvCal"></canvas>
+      <div class="legend"><span class="ttl" id="calTitle">Force with nothing attached, against tilt</span><span><i class="d" style="background:var(--ink2)"></i>Used</span><span><i class="d" style="background:var(--raw)"></i>Rejected</span><span><i style="background:var(--green)"></i>Fitted zero curve</span><span><i class="d" style="background:var(--live)"></i>Now</span></div>
+      <div class="empty" id="calEmpty">Force with nothing attached, plotted against tilt, appears here during calibration.</div>
+    </div>
+    <div class="res" id="res"><h2>Calibration</h2><p class="cap">No calibration yet. Its fitted curve, the numbers behind it and a tilt-by-tilt comparison will show here.</p></div>
+    <div class="cover">
+      <div class="cap" style="margin-bottom:4px">Tilts covered (10° cells; darker = more samples, green frame = calibrated range, orange line = now)</div>
+      <div class="strip" id="strip"><div class="range" id="range"></div><div class="mark" id="mark"></div></div>
+      <div class="ticks"><span>−180°</span><span>−90°</span><span>0°</span><span>90°</span><span>180°</span></div>
+    </div>
+  </section>
+
+  <section class="view hide" id="measView">
+    <div class="bar"><button id="tareBtn" disabled>Re-zero now</button><button id="markBtn" disabled>Marker</button><span class="cap" id="peakMsg"></span>
+      <div class="seg" role="group" aria-label="Time span" style="margin-left:auto"><button id="v20" aria-pressed="true">Last 20 s</button><button id="vAll" aria-pressed="false">Whole run</button></div></div>
+    <div class="fig" id="figTr">
+      <canvas id="cvTr"></canvas>
+      <div class="legend"><span><i style="background:var(--green)"></i>Force (tilt-zeroed)</span><span><i style="background:var(--raw)"></i>Raw</span></div>
+      <div class="empty" id="trEmpty">No measurement yet. Calibrate, then press Start in step 3.</div>
+    </div>
+  </section>
+
+  <details id="logBox"><summary>Messages</summary><pre id="log"></pre></details>
+</main>
+</div>
+<script type="module">
+{
+const VERSION = '2026.12.04-1';
+const $ = s => document.querySelector(s);
+const store = {get(k, d) {try {return localStorage.getItem(k) ?? d} catch {return d}}, set(k, v) {try {localStorage.setItem(k, v)} catch {}}};
+const D = 180 / Math.PI, AX = 'xyz';
+const wrap = x => ((x + 180) % 360 + 360) % 360 - 180;
+const fmt = (v, d = 2) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let calib = null;     // calibration in use
+let pending = null;   // finished but unsaved analysis
+const S = {sensor: null, mode: '', gen: 0, err: '', cal: null, live: null, filt: {}, meas: null, span: 20, view: 'cal', rate: [], draft: null, hist: [], runs: []};
+
+/* ---------- storage: IndexedDB in this browser ---------- */
+const DB = (() => {
+  let opening = null;
+  const open = () => opening ||= new Promise((res, rej) => {
+    const r = indexedDB.open('force-logger', 1);
+    r.onupgradeneeded = () => {const d = r.result; d.createObjectStore('cals', {keyPath: 'id'}); d.createObjectStore('runs', {keyPath: 'name'}); d.createObjectStore('runcsv'); d.createObjectStore('kv')};
+    r.onsuccess = () => res(r.result); r.onerror = () => {opening = null; rej(r.error)};
+    r.onblocked = () => {opening = null; rej(new Error('storage is in use by an older copy of this page in another tab; close it'))};
+  });
+  const run = async (st, mode, f) => {
+    const d = await open();
+    return new Promise((res, rej) => {
+      const t = d.transaction(st, mode), r = f(t.objectStore(st)); let out;
+      r.onsuccess = () => {out = r.result};
+      t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('storage write was cancelled'));
+    });
+  };
+  return {
+    get: (st, k) => run(st, 'readonly', s => s.get(k)),
+    all: st => run(st, 'readonly', s => s.getAll()),
+    put: (st, v, k) => run(st, 'readwrite', s => k === undefined ? s.put(v) : s.put(v, k)),
+    del: (st, k) => run(st, 'readwrite', s => s.delete(k)),
+  };
+})();
+function download(name, text, type = 'text/csv') {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => {URL.revokeObjectURL(a.href); a.remove()}, 2000);
+}
+
+/* ---------- sensors ---------- */
+// PASCO Wireless Force Acceleration Sensor (PS-3202), protocol as in PASCO's Python library:
+// service s, characteristic c = 4a5c000s-000c-0000-0000-5c1e741f1c00; channel i (0 force, 1 accel, 2 gyro) is service i+1.
+// Writing [0x05, size] to characteristic 2 asks for one sample; the reply [0xC0, 0x00, 0x05, data...] arrives as a notification.
+const U = (s, c) => `4a5c000${s}-000${c}-0000-0000-5c1e741f1c00`;
+const FORCE_B = 32768 * 50 / (32768 - 5000), FORCE_M = (50 - FORCE_B) / 5000;   // datasheet: raw 32768 -> 0 N, raw 5000 -> 50 N
+const ACC_K = 0.004787, GYRO_K = 0.07;                                         // m/s² and deg/s per count
+const i16 = (b, o) => {const v = b[o] | b[o + 1] << 8; return v >= 32768 ? v - 65536 : v};
+function decodeSample(t, f, a, g) {
+  if (!f || f.length < 2 || !a || a.length < 6 || (g && g.length < 6)) throw new Error('short reply from the sensor');
+  return {t, F: FORCE_M * (f[0] | f[1] << 8) + FORCE_B, a: [0, 2, 4].map(o => i16(a, o) * ACC_K), g: g ? [0, 2, 4].map(o => i16(g, o) * GYRO_K) : null};
+}
+class PascoSensor {
+  constructor() {this.dev = null; this.chans = []; this.wait = {}; this.hasGyro = false; this.name = ''; this.t0 = performance.now(); this.onDrop = null}
+  async connect() {
+    this.dev = await navigator.bluetooth.requestDevice({filters: [{namePrefix: 'Force Accel'}], optionalServices: [0, 1, 2, 3].map(s => U(s, 0))});
+    this.name = (this.dev.name || 'PASCO sensor').replace(/>.*$/, '');
+    this.dev.addEventListener('gattserverdisconnected', () => this.onDrop?.());
+    const server = await this.dev.gatt.connect();
+    const sizes = [2, 6, 6];
+    for (let i = 0; i < 3; i++) {
+      let svc;
+      try {svc = await server.getPrimaryService(U(i + 1, 0))}
+      catch (e) {if (i === 2) break; throw new Error(`this sensor has no ${i ? 'accelerometer' : 'force'} channel (${e.message})`)}
+      const chars = await svc.getCharacteristics();
+      const send = chars.find(c => c.uuid === U(i + 1, 2));
+      if (!send) throw new Error('unexpected sensor layout: no command channel');
+      for (const c of chars) if (c.properties.notify) {c.addEventListener('characteristicvaluechanged', e => this.reply(i, e.target.value)); await c.startNotifications()}
+      this.chans[i] = {send, size: sizes[i]};
+    }
+    this.hasGyro = !!this.chans[2];
+  }
+  reply(i, dv) {
+    const b = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+    if (b[0] !== 0xC0 || b[2] !== 0x05) return;
+    const w = this.wait[i]; if (!w) return;
+    this.wait[i] = null; clearTimeout(w.timer);
+    if (b[1] === 0) w.res(b.slice(3)); else w.rej(new Error('the sensor reported an error'));
+  }
+  ask(i) {return new Promise((res, rej) => {const timer = setTimeout(() => {if (this.wait[i]?.timer === timer) this.wait[i] = null; rej(new Error('no reply from the sensor'))}, 1500); this.wait[i] = {res, rej, timer}})}
+  async write(i) {const c = this.chans[i], d = new Uint8Array([0x05, c.size]); if (c.send.properties.writeWithoutResponse) await c.send.writeValueWithoutResponse(d); else await c.send.writeValueWithResponse(d)}
+  begin() {this.t0 = performance.now()}
+  async read() {
+    const idx = this.hasGyro ? [0, 1, 2] : [0, 1];
+    const t = (performance.now() - this.t0) / 1000;
+    const replies = idx.map(i => this.ask(i)); replies.forEach(p => p.catch(() => {}));
+    for (const i of idx) await this.write(i);
+    const [f, a, g] = await Promise.all(replies);
+    return decodeSample(t, f, a, g || null);
+  }
+  get connected() {return !!this.dev?.gatt?.connected}
+  close() {try {if (this.dev?.gatt?.connected) this.dev.gatt.disconnect()} catch {}}
+}
+class SimSensor {
+  // A pretend sensor on a 10 cm wrench arm: still for 2.5 s then slow sweeps ('cal'), or swinging with pushes ('load').
+  constructor() {this.hasGyro = true; this.name = 'Simulated sensor'; this.connected = true; this.begin('cal')}
+  begin(mode) {this.mode = mode || 'cal'; this.n = 0; this.t0 = performance.now()}
+  gauss() {let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random())}
+  async read() {
+    const t = ++this.n * .02, wait = this.t0 + t * 1000 - performance.now(); if (wait > 0) await sleep(wait);
+    let amp = 50 / D, period = 1.3, tt = t; const r = .1;
+    if (this.mode === 'cal') {amp = t < 2.5 ? 0 : 55 / D; period = 12; tt = Math.max(0, t - 2.5)} else if (this.mode === 'load') {amp = 40 / D; period = 2.4}
+    const w0 = 2 * Math.PI / period, th = 9 / D + amp * Math.sin(w0 * tt), om = amp * w0 * Math.cos(w0 * tt), al = -amp * w0 * w0 * Math.sin(w0 * tt);
+    const sx = 9.81 * Math.sin(th) + al * r, sy = -9.81 * Math.cos(th) + om * om * r;
+    const applied = this.mode === 'load' && t > 3 ? Math.max(0, 1.5 * Math.sin(w0 * tt)) + .15 * t : 0;
+    return {t, F: applied + .12 - .06 * sx + .02 * this.gauss(), a: [sx, sy, 0].map(v => v + .05 * this.gauss()), g: [.4, -.6, .9 + om * D].map(v => v + .35 * this.gauss())};
+  }
+  close() {}
+}
+
+const logEl = $('#log');
+function log(text, err) {
+  for (const l of String(text).replace(/\r/g, '').split('\n').filter(x => x.trim())) {const d = document.createElement('div'); d.textContent = l; if (err) d.className = 'e'; logEl.appendChild(d)}
+  while (logEl.childElementCount > 600) logEl.firstChild.remove();
+  logEl.scrollTop = logEl.scrollHeight; if (err) $('#logBox').open = true;
+}
+const setDot = (id, cls) => {$(id).className = 'dot' + (cls ? ' ' + cls : '')};
+const note = (id, text, err) => {const e = $(id); e.textContent = text; e.classList.toggle('err', !!err)};
+function kv(id, rows) {const el = $(id); el.textContent = ''; for (const [k, v, bad] of rows) {const b = document.createElement('b'); b.textContent = k; const s = document.createElement('span'); s.textContent = v; if (bad) s.className = 'err'; el.append(b, s)}}
+
+function drawIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#00a862'; g.beginPath(); g.roundRect(8, 8, 240, 240, 56); g.fill();
+  g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = 14; g.beginPath(); g.arc(128, 150, 78, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+  g.lineWidth = 8; for (let i = 0; i <= 4; i++) {const a = Math.PI * (1.1 + .2 * i); g.beginPath(); g.moveTo(128 + 52 * Math.cos(a), 150 + 52 * Math.sin(a)); g.lineTo(128 + 64 * Math.cos(a), 150 + 64 * Math.sin(a)); g.stroke()}
+  g.lineWidth = 10; g.beginPath(); g.moveTo(128, 150); g.lineTo(128 + 60 * Math.cos(Math.PI * 1.68), 150 + 60 * Math.sin(Math.PI * 1.68)); g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 150, 14, 0, 7); g.fill(); g.fillRect(70, 196, 116, 12);
+  return c.toDataURL('image/png');
+}
+
+
+/* ---------- sensor connection and streaming ---------- */
+const ready = () => $('#demo').checked || !!(S.sensor && !(S.sensor instanceof SimSensor) && S.sensor.connected);
+function busy() {
+  const b = !!S.mode, ok = ready(), can = ok && !b, demo = $('#demo').checked;
+  $('#calBtn').disabled = !(can || S.mode === 'cal'); $('#startBtn').disabled = !can || !calib; $('#checkBtn').disabled = !(can && calib) && S.mode !== 'check';
+  $('#connBtn').disabled = b || demo || !navigator.bluetooth; $('#discBtn').disabled = b; $('#demo').disabled = b;
+  $('#connBtn').textContent = S.sensor && !(S.sensor instanceof SimSensor) && !S.sensor.connected ? 'Reconnect' : 'Connect sensor';
+  $('#discBtn').classList.toggle('hide', !(S.sensor && !(S.sensor instanceof SimSensor) && S.sensor.connected) || demo);
+  $('#stopBtn').disabled = !b;
+  $('#tareBtn').disabled = !(S.mode === 'measure' && S.meas?.ready); $('#markBtn').disabled = !(S.mode === 'measure' && S.meas?.ready);
+  $('#calBtn').textContent = S.mode === 'cal' ? 'Finish' : 'Start calibration';
+  $('#checkBtn').textContent = S.mode === 'check' ? 'Stop check' : 'Check calibration';
+  $('#calCancel').classList.toggle('hide', S.mode !== 'cal');
+  showSaved();
+  $('#startHint').textContent = !ok ? 'Start needs a connected sensor (step 1).' : !calib ? 'Start needs a saved calibration (step 2).' : b ? (S.mode === 'check' ? 'Stop the check first.' : S.mode === 'cal' ? 'Finish or cancel the calibration first.' : '') : '';
+  if (!b) {setDot('#dotStream', ok ? 'ok' : ''); $('#streamMsg').textContent = ok ? (demo ? 'Demo sensor ready' : 'Connected') : 'Not connected'}
+}
+function source(simMode) {
+  if ($('#demo').checked) {if (!(S.sensor instanceof SimSensor)) S.sensor = new SimSensor(); return simMode}
+  if (ready()) return simMode;
+  note('#sensorMsg', 'Connect the sensor first, or tick Demo mode.', true); setDot('#dotSensor', 'bad'); return null;
+}
+async function connect() {
+  if (!navigator.bluetooth) return;
+  if (S.sensor && !(S.sensor instanceof SimSensor)) S.sensor.close();
+  const sen = new PascoSensor();
+  note('#sensorMsg', 'Pick your sensor in the list the browser shows…'); setDot('#dotSensor', 'live');
+  try {await sen.connect()}
+  catch (e) {
+    sen.close(); setDot('#dotSensor', 'bad');
+    if (e.name === 'NotFoundError') note('#sensorMsg', 'No sensor was picked. Switch it on so its light blinks, close SPARKvue, and press Connect again.', true);
+    else {note('#sensorMsg', 'Could not connect: ' + e.message + '. Switch the sensor off and on, then try again.', true); log('Connect failed: ' + (e.stack || e.message), true)}
+    busy(); return;
+  }
+  S.sensor = sen;
+  sen.onDrop = () => {if (S.sensor !== sen) return; log('The sensor disconnected.', true); setDot('#dotSensor', 'bad'); note('#sensorMsg', 'The sensor disconnected. Press Reconnect.', true); busy()};
+  setDot('#dotSensor', 'ok'); note('#sensorMsg', `Connected to ${sen.name}.` + (sen.hasGyro ? '' : ' It has no gyroscope, so tilt comes from the accelerometer alone: turn slowly.'));
+  log(`Connected to ${sen.name} (force, accelerometer${sen.hasGyro ? ', gyroscope' : ''}).`);
+  busy();
+}
+function disconnect() {const s = S.sensor; if (!s || s instanceof SimSensor) return; S.sensor = null; s.close(); setDot('#dotSensor', ''); note('#sensorMsg', 'Disconnected.'); busy()}
+async function startStream(simMode, mode) {
+  const gen = ++S.gen, sen = S.sensor;
+  S.mode = mode; S.err = ''; S.live = null; S.filt = {}; S.rate = [];
+  setDot('#dotStream', 'live'); $('#streamMsg').textContent = mode === 'cal' ? 'Calibrating' : mode === 'check' ? 'Checking calibration' : 'Measuring';
+  sen.begin(simMode); busy();
+  let fails = 0;
+  while (S.gen === gen) {
+    let m;
+    try {m = await sen.read(); fails = 0}
+    catch (e) {
+      if (S.gen !== gen) break;
+      fails++; log('Reading failed: ' + e.message, true);
+      if (!sen.connected || fails >= 5) {S.err = sen.connected ? e.message : 'the sensor disconnected'; break}
+      await sleep(100); continue;
+    }
+    if (S.gen !== gen) break;
+    if ([m.F, ...m.a].every(Number.isFinite)) onRaw(m);
+  }
+  if (S.gen === gen) endStream();
+}
+function stopStream() {if (!S.mode) return; S.gen++; endStream()}
+function endStream() {
+  const mode0 = S.mode; S.mode = ''; S.gen++;
+  if (S.err) note(mode0 === 'measure' ? '#runMsg' : mode0 === 'cal' ? '#calMsg' : '#checkMsg', 'Stopped: ' + S.err + '.', true);
+  if (mode0 === 'cal' && S.cal && !S.cal.finished && !S.cal.cancel && S.cal.smp.length) calFinish();
+  if (mode0 === 'measure') measEnd();
+  busy(); schedule();
+}
+
+/* ---------- tilt model ---------- */
+// P: k = knob (rotation) axis, r = in-plane axis nearest vertical at rest, o = the other, sr = sign of gravity on r,
+// sigma = sign so tilt grows with positive gyro rate, gs = degrees per gyro unit (57.3 for rad/s)
+const accTilt = (P, a) => D * Math.atan2(P.sigma * a[P.o], P.sr * a[P.r]);
+const zeroAt = (M, th) => M.c + M.A * Math.sin(th / D) + M.B * Math.cos(th / D);
+function tiltNow(P, m, f) {
+  const ta = accTilt(P, m.a);
+  if (f.th == null || f.P !== P) {f.th = ta; f.t = m.t; f.P = P; return ta}
+  const dt = Math.min(.25, Math.max(0, m.t - f.t)); f.t = m.t;
+  if (!P.hasGyro || !m.g) {f.th = wrap(f.th + .35 * wrap(ta - f.th)); return f.th}
+  const pred = f.th + P.gs * (m.g[P.k] - (P.bias?.[P.k] || 0)) * dt, al = .5 / (.5 + dt);   // gyro short-term, gravity long-term (0.5 s)
+  f.th = wrap(pred + (1 - al) * wrap(ta - pred)); return f.th;
+}
+function solve3(M, v) {
+  const a = M.map((r, i) => [...r, v[i]]);
+  for (let i = 0; i < 3; i++) {let p = i; for (let j = i + 1; j < 3; j++) if (Math.abs(a[j][i]) > Math.abs(a[p][i])) p = j; [a[i], a[p]] = [a[p], a[i]]; if (Math.abs(a[i][i]) < 1e-12) return null; for (let j = 0; j < 3; j++) if (j !== i) {const f = a[j][i] / a[i][i]; for (let k = i; k < 4; k++) a[j][k] -= f * a[i][k]}}
+  return a.map((r, i) => r[3] / r[i]);
+}
+function analyze(smp) {
+  if (smp.length < 12) return null;
+  const hasGyro = smp.every(s => s.g);
+  const vr = i => {const xs = smp.map(s => hasGyro ? s.g[i] : s.a[i]); const m = xs.reduce((p, c) => p + c, 0) / xs.length; return xs.reduce((p, c) => p + (c - m) ** 2, 0) / xs.length};
+  const v = [0, 1, 2].map(vr);
+  const moved = hasGyro ? Math.sqrt(Math.max(...v)) : 0;
+  const k = hasGyro ? v.indexOf(Math.max(...v)) : v.indexOf(Math.min(...v));
+  const [u, w] = k === 2 ? [0, 1] : k === 0 ? [1, 2] : [2, 0];
+  const st = smp.filter(s => s.still); const rest = (st.length ? st : smp.slice(0, 10));
+  const mean = [0, 1, 2].map(i => rest.reduce((p, s) => p + s.a[i], 0) / rest.length);
+  const r = Math.abs(mean[u]) >= Math.abs(mean[w]) ? u : w, o = r === u ? w : u;
+  const gref = rest.reduce((p, s) => p + Math.hypot(...s.a), 0) / rest.length;
+  const bias = hasGyro ? [0, 1, 2].map(i => rest.reduce((p, s) => p + s.g[i], 0) / rest.length) : [0, 0, 0];
+  const P = {k, r, o, sr: Math.sign(mean[r]) || 1, sigma: 1, gs: 1, hasGyro, bias};
+  let slope = null;
+  if (hasGyro) {
+    let sxy = 0, sxx = 0, n = 0;
+    for (let i = 1; i < smp.length; i++) {const dt = smp[i].t - smp[i - 1].t; if (dt <= 0 || dt > .3) continue; const d = wrap(accTilt(P, smp[i].a) - accTilt(P, smp[i - 1].a)) / dt, g = (smp[i].g[k] + smp[i - 1].g[k]) / 2 - bias[k]; if (Math.abs(d) > 200 || Math.abs(g) < 3) continue; sxy += d * g; sxx += g * g; n++}
+    if (n > 10 && sxx > 0) slope = sxy / sxx;   // gyroscope arrives in deg/s; the slope only decides the direction
+    if (slope) P.sigma = Math.sign(slope);
+  }
+  const th = smp.map(s => accTilt(P, s.a));
+  const why = smp.map((s, i) => {
+    if (s.still) return '';
+    const sp = hasGyro ? Math.abs(P.gs * (s.g[k] - bias[k])) : (i ? Math.abs(wrap(th[i] - th[i - 1])) / Math.max(1e-3, s.t - smp[i - 1].t) : 0);
+    if (sp > 40) return 'fast'; if (Math.abs(Math.hypot(...s.a) - gref) > .6) return 'accel'; return '';
+  });
+  const ok = why.map(x => !x);
+  let N = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0], n = 0, lo = 999, hi = -999;
+  smp.forEach((s, i) => {if (!ok[i]) return; const x = [1, Math.sin(th[i] / D), Math.cos(th[i] / D)]; for (let p = 0; p < 3; p++) {b[p] += x[p] * s.F; for (let qq = 0; qq < 3; qq++) N[p][qq] += x[p] * x[qq]} n++; lo = Math.min(lo, th[i]); hi = Math.max(hi, th[i])});
+  const span = hi - lo, sol = n >= 12 && span >= 5 ? solve3(N, b) : null;
+  const M = sol ? {c: sol[0], A: sol[1], B: sol[2]} : null;
+  let rms = 0, mx = 0, bins = [];
+  if (M) {
+    smp.forEach((s, i) => {if (!ok[i]) return; const e = s.F - zeroAt(M, th[i]); rms += e * e; mx = Math.max(mx, Math.abs(e))}); rms = Math.sqrt(rms / n);
+    for (let c = Math.floor(lo / 10) * 10; c < hi; c += 10) {const idx = th.map((t, i) => ok[i] && t >= c && t < c + 10 ? i : -1).filter(i => i >= 0); if (!idx.length) continue; const mt = idx.reduce((p, i) => p + th[i], 0) / idx.length, mf = idx.reduce((p, i) => p + smp[i].F, 0) / idx.length; bins.push({from: c, n: idx.length, meas: mf, fit: zeroAt(M, mt)})}
+  }
+  return {smp: smp.slice(), P, th, why, ok, M, n, lo, hi, span, rms, mx, bins, gref, home: rest.length ? accTilt(P, mean) : null, slope, fast: why.filter(x => x === 'fast').length, accel: why.filter(x => x === 'accel').length, total: smp.length};
+}
+
+/* ---------- calibration ---------- */
+function calStart() {
+  const src = source('cal'); if (!src) return;
+  pending = null; $('#calDecide').classList.add('hide'); note('#calMsg', '');
+  S.cal = {smp: [], stillFrom: null, phase: 'still', an: null, lastAn: 0};
+  setView('cal'); startStream(src, 'cal');
+}
+function calFinish() {
+  if (S.cal) S.cal.finished = true;
+  const an = analyze((S.cal?.smp || []).slice()); stopStream();
+  if (!an || !an.M) {note('#calMsg', 'Not enough usable data. Hold still for 2 s, then turn slowly through a wider range.', true); setDot('#dotCal', 'bad'); return}
+  pending = an; S.draft = an; renderResults(an, false);
+  const probs = problems(an);
+  note('#calMsg', probs.length ? probs.join(' ') : 'Looks good. Read the results on the right, then Save.', probs.length > 0);
+  $('#calDecide').classList.remove('hide'); setDot('#dotCal', probs.length ? 'bad' : 'live'); schedule();
+  $('#res').scrollTop = 0; $('#calDecide').scrollIntoView({block: 'nearest'});
+}
+function problems(an) {
+  const p = [];
+  if (an.span < 30) p.push(`Only ${an.span.toFixed(0)}° of tilt was covered; turn through the whole range the wrench will reach.`);
+  if (an.P.hasGyro && !an.slope) p.push('The sensor hardly turned, so the knob axis could not be found.');
+  if (an.n < 40) p.push('Few usable samples: turn more slowly or for longer.');
+  if (an.rms > .05) p.push(`The points scatter ${an.rms.toFixed(3)} N around the curve; make sure nothing touched the sensor.`);
+  return p;
+}
+function toCalib(an) {
+  return {version: 2, created: new Date().toISOString(), model: 'F0(tilt) = c + A*sin(tilt) + B*cos(tilt)', c: an.M.c, A: an.M.A, B: an.M.B,
+    knob_axis: AX[an.P.k], reference_axis: AX[an.P.r], reference_sign: an.P.sr, other_axis: AX[an.P.o], tilt_sign: an.P.sigma,
+    gyro_deg_per_unit: an.P.gs, gyro_bias: an.P.bias, has_gyro: an.P.hasGyro, range_deg: [an.lo, an.hi], home_tilt_deg: an.home,
+    points_file: an.points_file || null, stats: {samples_used: an.n, rejected_fast: an.fast, rejected_accel: an.accel, rms_N: an.rms, max_N: an.mx, gravity_m_s2: an.gref}, bins: an.bins};
+}
+function fromCalib(c) {return {P: {k: AX.indexOf(c.knob_axis), r: AX.indexOf(c.reference_axis), o: AX.indexOf(c.other_axis), sr: c.reference_sign, sigma: c.tilt_sign, gs: c.gyro_deg_per_unit, bias: c.gyro_bias || [0, 0, 0], hasGyro: c.has_gyro}, M: {c: c.c, A: c.A, B: c.B}, lo: c.range_deg[0], hi: c.range_deg[1], raw: c, view: null}}
+async function calSave() {
+  if (!pending) {note('#calMsg', 'There is no finished calibration to save. Run one and press Finish.', true); return}
+  try {await saveCal()} catch (e) {note('#calMsg', 'Could not save: ' + e.message, true); log('Save failed: ' + (e.stack || e.message), true)}
+}
+function calDiscard() {pending = null; S.draft = null; $('#calDecide').classList.add('hide'); note('#calMsg', 'Discarded.'); if (calib) renderResults(calib.raw, true); setDot('#dotCal', calib ? 'ok' : ''); schedule()}
+function showSaved() {
+  const box = $('#savedBox'), list = S.hist || [];
+  box.classList.toggle('hide', !calib && !list.length);
+  if (calib) {
+    const d = new Date(calib.raw.created), today = d.toDateString() === new Date().toDateString();
+    $('#savedMsg').textContent = `In use: the calibration saved ${today ? 'today at ' + d.toLocaleTimeString([], {timeStyle: 'short'}) : 'on ' + d.toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'})}. It loads every time the app opens, so you can go straight to step 3. Calibrate again only if the sensor is mounted differently or something is added to it. ● marks it in the list.`;
+  } else $('#savedMsg').textContent = 'No calibration is in use. Pick a saved one below, or run a new one.';
+  $('#useHist').disabled = !list.length || S.mode === 'cal' || ($('#calHist').value === calib?.file);
+  $('#calHist').disabled = !list.length; $('#expCal').disabled = $('#delCal').disabled = !list.length;
+  $('#impCal0').classList.toggle('hide', !!(calib || list.length) || !!S.mode);
+}
+function renderResults(x, saved) {
+  const c = x.model ? x : toCalib(x), R = Math.hypot(c.A, c.B), ph = Math.atan2(c.B, c.A) * D;
+  const when = saved ? 'Saved ' + new Date(c.created).toLocaleString() : 'Not saved yet';
+  const el = $('#res'); el.textContent = '';
+  const h = document.createElement('h2'); h.textContent = saved ? 'Calibration in use' : 'New calibration'; el.appendChild(h);
+  if (!saved) {
+    const a = document.createElement('div'); a.className = 'acts';
+    const sv = document.createElement('button'); sv.className = 'go'; sv.textContent = 'Save calibration'; sv.onclick = calSave;
+    const ds = document.createElement('button'); ds.textContent = 'Discard'; ds.onclick = calDiscard;
+    a.append(sv, ds); el.appendChild(a);
+  }
+  const p = document.createElement('p'); p.className = 'cap'; p.style.margin = '0'; p.textContent = when + '. The sensor\'s own weight pulls on its force element; that pull follows a sine of the tilt, so the zero is:'; el.appendChild(p);
+  const eq = document.createElement('div'); eq.className = 'eq';
+  eq.textContent = `F₀(θ) = ${fmt(c.c, 3)} ${c.A >= 0 ? '+' : '−'} ${Math.abs(c.A).toFixed(3)}·sin θ ${c.B >= 0 ? '+' : '−'} ${Math.abs(c.B).toFixed(3)}·cos θ  N`; el.appendChild(eq);
+  const k = document.createElement('div'); k.className = 'kv'; el.appendChild(k); k.id = 'resKv';
+  const st = c.stats;
+  kv('#resKv', [
+    ['Knob axis', `sensor ${c.knob_axis}-axis` + (c.has_gyro ? ' (from the gyroscope)' : ' (from the accelerometer)')],
+    ['Tilt measured', `from the ${c.reference_axis}-axis being vertical, positive turning ${c.tilt_sign > 0 ? 'the way the gyroscope reads +' : 'against the gyroscope\'s +'}`],
+    ['Gyroscope', c.has_gyro ? `deg/s, offset at rest ${c.gyro_bias ? c.gyro_bias[AX.indexOf(c.knob_axis)].toFixed(2) : '0.00'} (removed)` : 'none: tilt from the accelerometer only'],
+    ['Resting tilt at start', c.home_tilt_deg != null ? c.home_tilt_deg.toFixed(1) + '°' : '–'],
+    ['Calibrated range', `${c.range_deg[0].toFixed(0)}° to ${c.range_deg[1].toFixed(0)}° (${(c.range_deg[1] - c.range_deg[0]).toFixed(0)}°)`, c.range_deg[1] - c.range_deg[0] < 30],
+    ['Weight effect', `${R.toFixed(3)} N peak, from about ${(R / (st.gravity_m_s2 || 9.81) * 1000).toFixed(0)} g on the force element`],
+    ['Curve vs points', `${st.rms_N.toFixed(3)} N typical, ${st.max_N.toFixed(3)} N worst`, st.rms_N > .05],
+    ['Samples', `${st.samples_used} used, ${st.rejected_fast} too fast, ${st.rejected_accel} jerked`],
+  ]);
+  if (c.bins?.length) {
+    const t = document.createElement('table');
+    t.innerHTML = '<thead><tr><th>Tilt</th><th>n</th><th>Measured, N</th><th>Curve, N</th><th>Diff, N</th></tr></thead><tbody></tbody>';
+    for (const b of c.bins) {const tr = document.createElement('tr'); [`${b.from}…${b.from + 10}°`, b.n, fmt(b.meas, 3), fmt(b.fit, 3), fmt(b.meas - b.fit, 3)].forEach(v => {const td = document.createElement('td'); td.textContent = v; tr.appendChild(td)}); t.tBodies[0].appendChild(tr)}
+    el.appendChild(t);
+  }
+}
+
+
+/* ---------- calibrations kept in this browser ---------- */
+function pointsCsv(an) {
+  return ['time_s,force_raw_N,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,tilt_deg,used,reason,curve_N'].concat(an.smp.map((s, i) => [s.t.toFixed(3), s.F.toFixed(4), ...s.a.map(x => x.toFixed(3)), ...(s.g || ['', '', '']).map(x => x === '' ? '' : x.toFixed(4)), an.th[i].toFixed(2), an.ok[i] ? 1 : 0, an.why[i] || (s.still ? 'rest' : ''), zeroAt(an.M, an.th[i]).toFixed(4)].join(','))).join('\n');
+}
+async function saveCal() {
+  note('#calMsg', 'Saving…');
+  const stamp = defaultName().slice(4); let id = 'calib-' + stamp;
+  for (let i = 2; await DB.get('cals', id); i++) id = `calib-${stamp}-${i}`;
+  pending.points_file = id + '-points.csv';
+  const c = toCalib(pending); c.sensor = S.sensor?.name || null;
+  await DB.put('cals', {id, created: c.created, calib: c, points: pointsCsv(pending)});
+  await DB.put('kv', id, 'current');
+  navigator.storage?.persist?.().catch(() => {});
+  if (S.cal) S.cal.finished = true;
+  calib = fromCalib(c); calib.file = id; calib.view = {smp: pending.smp, th: pending.th, ok: pending.ok, M: pending.M, lo: pending.lo, hi: pending.hi};
+  pending = null; S.draft = null; $('#calDecide').classList.add('hide');
+  note('#calMsg', 'Saved in this browser. It loads every time you open the page. Export keeps a copy as a file.'); setDot('#dotCal', 'ok');
+  renderResults(calib.raw, true); await refreshHistory(); busy(); schedule();
+}
+function parsePoints(rec) {
+  const c = rec.calib, smp = [], th = [], ok = [];
+  for (const line of String(rec.points || '').split(/\r?\n/).slice(1)) {const f = line.split(','); if (f.length < 10) continue; const F = +f[1], t = +f[8]; if (!isFinite(F) || !isFinite(t)) continue; smp.push({F}); th.push(t); ok.push(f[9] === '1')}
+  return smp.length ? {smp, th, ok, M: {c: c.c, A: c.A, B: c.B}, lo: c.range_deg[0], hi: c.range_deg[1]} : null;
+}
+function useCalib(rec) {
+  calib = fromCalib(rec.calib); calib.file = rec.id; calib.view = parsePoints(rec);
+  pending = null; S.draft = null; $('#calDecide').classList.add('hide');
+  renderResults(rec.calib, true); setDot('#dotCal', 'ok'); schedule(); busy();
+}
+async function loadCalib() {
+  try {
+    const id = await DB.get('kv', 'current'), rec = id ? await DB.get('cals', id) : null;
+    if (rec?.calib?.version === 2) useCalib(rec);
+  } catch (e) {log('Could not read saved calibrations: ' + e.message, true)}
+  await refreshHistory();
+}
+async function refreshHistory() {
+  const list = (await DB.all('cals').catch(() => [])).filter(r => r?.calib?.version === 2).sort((x, y) => String(y.created).localeCompare(String(x.created)));
+  const sel = $('#calHist'), keep = sel.value; sel.textContent = '';
+  for (const r of list) {
+    const c = r.calib, d = new Date(c.created), o = document.createElement('option'); o.value = r.id;
+    o.textContent = (calib && r.id === calib.file ? '● ' : '') + `${d.toLocaleDateString([], {day: 'numeric', month: 'short'})} ${d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})} · ${c.range_deg[0].toFixed(0)}…${c.range_deg[1].toFixed(0)}° · ±${c.stats.rms_N.toFixed(3)} N` + (c.sensor ? ' · ' + c.sensor.replace(/^Force Accel\s*/, '') : '');
+    sel.appendChild(o);
+  }
+  sel.value = list.some(r => r.id === keep) ? keep : calib?.file && list.some(r => r.id === calib.file) ? calib.file : (list[0]?.id || '');
+  S.hist = list; showSaved();
+}
+async function useHistory() {
+  const rec = S.hist.find(r => r.id === $('#calHist').value); if (!rec) return;
+  try {await DB.put('kv', rec.id, 'current'); useCalib(rec); await refreshHistory(); note('#calMsg', 'Switched to the calibration from ' + new Date(rec.created).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'}) + '.')}
+  catch (e) {note('#calMsg', 'Could not switch: ' + e.message, true)}
+}
+function exportCal() {
+  const rec = S.hist.find(r => r.id === $('#calHist').value); if (!rec) return;
+  download(rec.id + '.json', JSON.stringify({format: 'force-logger-calibration', calibration: rec.calib, points_csv: rec.points}, null, 2), 'application/json');
+}
+async function importCal(file) {
+  try {
+    const j = JSON.parse(await file.text()), c = j.calibration || j;
+    if (c?.version !== 2 || !Array.isArray(c.range_deg) || !isFinite(c.c)) throw new Error('this is not a Force Logger calibration file');
+    const same = S.hist.find(r => r.created === c.created && r.calib.c === c.c);
+    if (same) {await DB.put('kv', same.id, 'current'); useCalib(same); await refreshHistory(); note('#calMsg', 'That calibration was already here; it is now in use.'); return}
+    const d = new Date(c.created), p = n => String(n).padStart(2, '0');
+    const base = isNaN(d) ? 'calib-imported' : `calib-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+    let id = base; for (let i = 2; await DB.get('cals', id); i++) id = base + '-' + i;
+    const rec = {id, created: c.created, calib: c, points: j.points_csv || ''};
+    await DB.put('cals', rec); await DB.put('kv', id, 'current'); useCalib(rec); await refreshHistory();
+    note('#calMsg', 'Imported and now in use.');
+  } catch (e) {note('#calMsg', 'Could not import: ' + e.message, true)}
+}
+async function deleteCal() {
+  const rec = S.hist.find(r => r.id === $('#calHist').value); if (!rec) return;
+  const when = new Date(rec.created).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
+  if (!confirm(`Delete the calibration from ${when}? Export it first if you may need it again.`)) return;
+  await DB.del('cals', rec.id);
+  if (calib?.file === rec.id) {calib = null; await DB.del('kv', 'current'); setDot('#dotCal', ''); $('#res').innerHTML = '<h2>Calibration</h2><p class="cap">No calibration in use. Pick a saved one or run a new one.</p>'}
+  await refreshHistory(); busy(); schedule(); note('#calMsg', 'Deleted.');
+}
+
+function onRaw(m) {
+  S.rate.push(m.t); if (S.rate.length > 40) S.rate.shift();
+  const live = {t: m.t, F: m.F, th: null, z: null, cor: null};
+  if (S.mode === 'cal' && S.cal?.finished) return;
+  if (S.mode === 'cal') {
+    const c = S.cal, P0 = c.an?.P;
+    const spd = m.g ? (P0 ? Math.abs(P0.gs * (m.g[P0.k] - P0.bias[P0.k])) : Math.hypot(...m.g)) : 0;
+    c.win = (c.win || []).concat([{t: m.t, a: m.a}]).filter(x => m.t - x.t <= .5);
+    const steady = c.win.length > 2 && [0, 1, 2].every(i => {const xs = c.win.map(x => x.a[i]); return Math.max(...xs) - Math.min(...xs) < .35});
+    if (c.stillFrom == null) c.stillFrom = m.t;
+    if (c.started == null) c.started = m.t;
+    if (c.phase === 'still') {
+      if (!steady || spd > 6) c.stillFrom = m.t; else if (m.t - c.stillFrom >= 2) c.phase = 'turn';
+      if (c.phase === 'still' && m.t - c.started > 10) {c.phase = 'turn'; log(`The sensor never stayed still for 2 s (gyroscope ${Math.hypot(...(m.g || [0, 0, 0])).toFixed(1)} deg/s, accelerometer ${steady ? 'steady' : 'moving'}); carrying on with the samples so far as the rest position.`, true)}
+    }
+    c.smp.push({t: m.t, F: m.F, a: m.a, g: m.g, still: c.phase === 'still'});
+    if (m.t - c.lastAn > .3) {c.an = analyze(c.smp); c.lastAn = m.t}
+    if (c.an) {live.th = tiltNow(c.an.P, m, S.filt); if (c.an.M) {live.z = zeroAt(c.an.M, live.th); live.cor = m.F - live.z}}
+    const an = c.an;
+    kv('#calLive', [['Phase', c.phase === 'still' ? `Hold still: ${Math.max(0, 2 - (m.t - c.stillFrom)).toFixed(1)} s${steady && spd <= 6 ? '' : ' (moving: keep it still)'}` : 'Turn slowly through the full range, both ways'],
+      ['Turning speed', `${spd.toFixed(0)}°/s ${spd > 40 ? '(too fast, not used)' : ''}`, spd > 40],
+      ['Range covered', an ? `${an.lo < 999 ? an.lo.toFixed(0) : '–'}° to ${an.hi > -999 ? an.hi.toFixed(0) : '–'}°` : '–'],
+      ['Samples used', an ? `${an.n} of ${an.total}` : '–']]);
+  } else if (calib) {
+    live.th = tiltNow(S.mode === 'measure' && S.meas?.P || calib.P, m, S.filt); live.z = zeroAt(calib.M, live.th) + (S.mode === 'measure' ? S.meas?.shift || 0 : 0); live.cor = m.F - live.z;
+    live.out = live.th < calib.lo - 5 || live.th > calib.hi + 5;
+    if (S.mode === 'check') note('#checkMsg', live.out ? `Tilt ${live.th.toFixed(0)}° is outside the calibrated range.` : `Force ${fmt(live.cor)} N at ${live.th.toFixed(0)}°: it should stay within a few hundredths of 0.`, live.out);
+    if (S.mode === 'measure') measSample(m, live);
+  }
+  S.live = live; schedule();
+}
+
+function defaultName() {const d = new Date(), p = n => String(n).padStart(2, '0'); return `run-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`}
+function measSample(m, live) {
+  const R = S.meas;
+  if (!R.ready) {
+    R.zs.push({t: m.t, d: m.F - zeroAt(calib.M, live.th), g: m.g, a: m.a});
+    if (R.zs[R.zs.length - 1].t - R.zs[0].t >= 1.5) {R.shift = R.zs.reduce((p, x) => p + x.d, 0) / R.zs.length; R.ready = true;
+      const gs = R.zs.filter(x => x.g); let gtxt = '';
+      const still = gs.length > 10 && [0, 1, 2].every(i => {const xs = R.zs.map(x => x.a[i]); return Math.max(...xs) - Math.min(...xs) < .35});
+      if (calib.P.hasGyro && still) {const bias = [0, 1, 2].map(i => gs.reduce((p, x) => p + x.g[i], 0) / gs.length); if (Math.abs(bias[calib.P.k] - calib.P.bias[calib.P.k]) < 5) {R.P = {...calib.P, bias}; gtxt = ` and the gyroscope offset was re-read (${fmt(bias[calib.P.k], 2)} deg/s)`}}
+      else if (calib.P.hasGyro) gtxt = '; the sensor moved, so the gyroscope offset from the calibration is used';
+      note('#runMsg', `Recording. Re-zero shifted the curve by ${fmt(R.shift, 3)} N${gtxt}.`); setDot('#dotRun', 'ok'); busy()}
+    live.cor = null; return;
+  }
+  if (R.t0 == null) R.t0 = m.t;
+  const t = m.t - R.t0; R.pts.push({t, raw: m.F, cor: live.cor}); if (live.cor > R.peak) R.peak = live.cor;
+  R.buf.push([t.toFixed(3), m.F.toFixed(4), live.th.toFixed(2), live.z.toFixed(4), live.cor.toFixed(4), live.out ? 1 : 0, R.pending].join(',')); R.pending = '';
+}
+
+/* ---------- measurement ---------- */
+const RUN_HEAD = 'time_s,force_raw_N,tilt_deg,zero_at_tilt_N,force_N,outside_calibrated_range,marker\n';
+async function measStart() {
+  const src = source('load'); if (!src || !calib) return;
+  const name = ($('#runName').value.trim() || defaultName()).replace(/[^\w.-]+/g, '_').replace(/\.csv$/i, ''); $('#runName').value = name;
+  if (await DB.get('runs', name).catch(() => null)) {note('#runMsg', 'A run with this name exists. Choose another name.', true); return}
+  S.meas = {name, csv: RUN_HEAD, created: new Date().toISOString(), calib: calib.raw, pts: [], buf: [], mk: [], marks: 0, shift: 0, ready: !$('#rezero').checked, zs: [], t0: null, peak: -Infinity, pending: ''};
+  await saveRun(S.meas);
+  S.meas.timer = setInterval(flushRows, 1000);
+  $('#dlRun').classList.add('hide'); setDot('#dotRun', 'live');
+  note('#runMsg', S.meas.ready ? 'Recording.' : 'Re-zeroing: keep the sensor still and unloaded.');
+  setView('meas'); startStream(src, 'measure');
+}
+async function saveRun(R) {
+  try {
+    await DB.put('runcsv', R.csv, R.name);
+    await DB.put('runs', {name: R.name, created: R.created, samples: R.pts.length, peak: isFinite(R.peak) ? R.peak : null, shift: R.shift, sensor: S.sensor?.name || null, calibration: R.calib});
+  } catch (e) {if (!R.warned) {R.warned = true; log('Could not keep the run in this browser (' + e.message + '). Download it before closing the page.', true)}}
+}
+async function flushRows() {const R = S.meas; if (!R || !R.buf.length) return; R.csv += R.buf.join('\n') + '\n'; R.buf = []; await saveRun(R)}
+async function measEnd() {
+  const R = S.meas; if (!R) return; clearInterval(R.timer); await flushRows(); await saveRun(R);
+  note('#runMsg', `Recorded ${R.pts.length} samples as ${R.name}. It is kept in this browser; Download CSV saves it as a file.`);
+  $('#dlRun').classList.remove('hide'); setDot('#dotRun', 'ok'); $('#runName').value = defaultName(); await refreshRuns(); busy();
+}
+async function refreshRuns() {
+  const list = (await DB.all('runs').catch(() => [])).sort((x, y) => String(y.created).localeCompare(String(x.created)));
+  const sel = $('#runHist'), keep = sel.value; sel.textContent = '';
+  for (const r of list) {const o = document.createElement('option'); o.value = r.name; const d = new Date(r.created); o.textContent = `${r.name} · ${r.samples} samples · ${d.toLocaleDateString([], {day: 'numeric', month: 'short'})} ${d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}`; sel.appendChild(o)}
+  if (list.some(r => r.name === keep)) sel.value = keep;
+  S.runs = list; $('#runsBox').classList.toggle('hide', !list.length);
+}
+async function downloadRun(name) {
+  if (S.meas?.name === name && !S.mode) {download(name + '.csv', S.meas.csv); return}
+  const csv = await DB.get('runcsv', name).catch(() => null);
+  if (csv == null) {note('#runMsg', 'That run could not be read back.', true); return}
+  download(name + '.csv', csv);
+}
+async function deleteRun() {
+  const name = $('#runHist').value; if (!name || (S.mode === 'measure' && S.meas?.name === name)) return;
+  if (!confirm(`Delete the run ${name} from this browser? Download it first if you need it.`)) return;
+  await DB.del('runs', name); await DB.del('runcsv', name); await refreshRuns();
+}
+
+/* ---------- drawing ---------- */
+const cvC = $('#cvCal'), cvT = $('#cvTr'); let raf = 0;
+const probe = document.createElement('i'); probe.style.display = 'none'; document.body.appendChild(probe);
+const col = n => {probe.style.color = `var(${n})`; return getComputedStyle(probe).color};
+const schedule = () => {if (!raf) raf = requestAnimationFrame(() => {raf = 0; drawAll()})};
+function prep(cv) {const W = cv.clientWidth, H = cv.clientHeight, d = devicePixelRatio || 1; if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) {cv.width = Math.round(W * d); cv.height = Math.round(H * d)} const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); g.font = '12px Inter, system-ui, sans-serif'; return {g, W, H}}
+function nice(range, n) {const r = range / n, p = 10 ** Math.floor(Math.log10(r)), f = r / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p}
+function axes(g, W, H, L, B, x0, x1, y0, y1, xu, yu) {
+  const R = 12, T = 30, X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
+  g.strokeStyle = col('--line'); g.fillStyle = col('--ink2'); g.lineWidth = 1; g.textAlign = 'right'; g.textBaseline = 'middle';
+  const ys = nice(y1 - y0, H < 320 ? 4 : 6); for (let v = Math.ceil(y0 / ys) * ys; v <= y1; v += ys) {const y = Math.round(Y(v)) + .5; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText((Math.abs(v) < 1e-9 ? 0 : +v.toFixed(3)) + yu, L - 6, y)}
+  g.strokeStyle = col('--ink2'); const y0p = Math.round(Y(0)) + .5; if (y0 < 0 && y1 > 0) {g.beginPath(); g.moveTo(L, y0p); g.lineTo(W - R, y0p); g.stroke()}
+  const xs = nice(x1 - x0, W < 520 ? 4 : 8); g.textAlign = 'center'; g.textBaseline = 'top'; for (let v = Math.ceil(x0 / xs) * xs; v <= x1; v += xs) g.fillText(+v.toFixed(2) + xu, X(v), H - B + 6);
+  return {X, Y, T, R};
+}
+function drawCal() {
+  const {g, W, H} = prep(cvC);
+  const src = S.mode === 'cal' && !S.cal?.finished ? S.cal?.an : (S.draft || calib?.view || null);
+  const smp = src ? src.smp : null;
+  const model = src?.M ? {M: src.M, lo: src.lo, hi: src.hi} : calib ? {M: calib.M, lo: calib.lo, hi: calib.hi} : null;
+  const pts = src && smp ? smp.slice(0, src.th.length).map((s, i) => ({x: src.th[i], y: s.F, ok: src.ok[i]})) : (calib?.raw.bins || []).map(b => ({x: b.from + 5, y: b.meas, ok: true, bin: true}));
+  const lv = S.live?.th != null ? {x: S.live.th, y: S.live.F} : null;
+  $('#calEmpty').classList.toggle('hide', !!(pts.length || model || lv));
+  if (!pts.length && !model && !lv) return;
+  let x0 = Math.min(-30, ...(model ? [model.lo] : []), ...pts.map(p => p.x), ...(lv ? [lv.x] : [])) - 10, x1 = Math.max(30, ...(model ? [model.hi] : []), ...pts.map(p => p.x), ...(lv ? [lv.x] : [])) + 10;
+  x0 = Math.max(-180, Math.floor(x0 / 10) * 10); x1 = Math.min(180, Math.ceil(x1 / 10) * 10);
+  const ys = pts.map(p => p.y).concat(lv ? [lv.y] : []); if (model) for (let x = x0; x <= x1; x += 5) ys.push(zeroAt(model.M, x));
+  let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = (y1 - y0) * .1 + .03; y0 -= pad; y1 += pad;
+  if (model) {const Xs = x => 58 + (x - x0) / (x1 - x0) * (W - 70); g.fillStyle = col('--mist'); g.fillRect(Xs(model.lo), 30, Xs(model.hi) - Xs(model.lo), H - 56)}
+  const {X, Y} = axes(g, W, H, 58, 26, x0, x1, y0, y1, '°', ' N');
+  for (const p of pts) {g.fillStyle = p.ok ? col('--ink2') : col('--raw'); g.globalAlpha = p.ok ? .7 : .45; g.beginPath(); g.arc(X(p.x), Y(p.y), p.bin ? 4 : 2.2, 0, 7); g.fill()}
+  g.globalAlpha = 1;
+  if (model) {g.strokeStyle = col('--green'); g.lineWidth = 2.5; g.beginPath(); for (let x = x0; x <= x1; x += .5) {const px = X(x), py = Y(zeroAt(model.M, x)); x === x0 ? g.moveTo(px, py) : g.lineTo(px, py)} g.stroke()}
+  if (lv) {const px = X(lv.x), py = Y(lv.y); if (model) {const zy = Y(zeroAt(model.M, lv.x) + (S.mode === 'measure' ? S.meas?.shift || 0 : 0)); g.strokeStyle = col('--live'); g.lineWidth = 1.5; g.beginPath(); g.moveTo(px, zy); g.lineTo(px, py); g.stroke()}
+    g.fillStyle = col('--live'); g.beginPath(); g.arc(px, py, 5.5, 0, 7); g.fill()}
+  $('#calTitle').textContent = src && src === calib?.view ? 'Saved calibration: every point it was fitted to' : src || !calib ? 'Force with nothing attached, against tilt' : 'Saved calibration: dots are 10° averages';
+}
+function drawTrace() {
+  const {g, W, H} = prep(cvT); const all = S.meas?.pts || [];
+  $('#trEmpty').classList.toggle('hide', all.length > 0); if (!all.length) return;
+  const tEnd = all[all.length - 1].t, t0 = S.span ? Math.max(0, tEnd - S.span) : 0, t1 = S.span ? Math.max(t0 + S.span, tEnd) : Math.max(tEnd, 1);
+  let i = 0; while (i < all.length && all[i].t < t0) i++; const pts = all.slice(i);
+  let lo = 0, hi = 0; for (const p of pts) {lo = Math.min(lo, p.cor, p.raw); hi = Math.max(hi, p.cor, p.raw)} const pad = (hi - lo) * .08 + .05;
+  const {X, Y, T} = axes(g, W, H, 50, 26, t0, t1, lo - pad, hi + pad, ' s', ' N');
+  const step = Math.max(1, Math.floor(pts.length / (W * 2)));
+  const line = (key, c, w) => {g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'round'; g.beginPath(); pts.forEach((p, k) => {if (k % step && k !== pts.length - 1) return; k ? g.lineTo(X(p.t), Y(p[key])) : g.moveTo(X(p.t), Y(p[key]))}); g.stroke()};
+  line('raw', col('--raw'), 1.2); line('cor', col('--green'), 2);
+  g.setLineDash([4, 4]); g.strokeStyle = col('--ink'); g.fillStyle = col('--ink'); g.textAlign = 'left'; g.textBaseline = 'top';
+  for (const m of S.meas.mk) {if (m.t < t0) continue; const x = Math.round(X(m.t)) + .5; g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - 26); g.stroke(); g.fillText(m.label, x + 4, T + 2)}
+  g.setLineDash([]);
+}
+function drawStrip() {
+  const cells = [...$('#strip').querySelectorAll('i')]; const cnt = new Array(36).fill(0);
+  const an = S.mode === 'cal' && !S.cal?.finished ? S.cal?.an : (S.draft || calib?.view || null);
+  if (an) an.th.forEach((t, i) => {if (an.ok[i]) cnt[Math.min(35, Math.floor((t + 180) / 10))]++});
+  else if (calib?.raw.bins) for (const b of calib.raw.bins) cnt[Math.min(35, Math.floor((b.from + 180) / 10))] += b.n;
+  const gc = col('--green');
+  cells.forEach((c, i) => {c.style.background = cnt[i] ? gc : ''; c.style.opacity = cnt[i] ? Math.min(1, .25 + cnt[i] / 20) : 1});
+  const m = an?.M ? an : calib; const rg = $('#range');
+  if (m) {rg.style.display = 'block'; rg.style.left = (m.lo + 180) / 3.6 + '%'; rg.style.width = (m.hi - m.lo) / 3.6 + '%'} else rg.style.display = 'none';
+  const mk = $('#mark'); if (S.live?.th != null) {mk.style.display = 'block'; mk.style.left = (S.live.th + 180) / 3.6 + '%'} else mk.style.display = 'none';
+}
+function drawReadout() {
+  const L = S.live;
+  $('#bigCap').textContent = L?.cor != null ? 'Force (zeroed for tilt)' : 'Force (raw, no zero curve yet)';
+  $('#big').firstChild.nodeValue = L ? fmt(L.cor ?? L.F) : '–';
+  $('#sTilt').textContent = L?.th != null ? L.th.toFixed(1) + '°' + (L.out ? ' (outside)' : '') : '–';
+  $('#sRaw').textContent = L ? fmt(L.F) + ' N' : '–';
+  $('#sZero').textContent = L?.z != null ? fmt(L.z) + ' N' : '–';
+  const r = S.rate; $('#sRate').textContent = r.length > 5 && S.mode ? ((r.length - 1) / (r[r.length - 1] - r[0])).toFixed(0) : '–';
+  $('#peakMsg').textContent = S.meas?.pts.length ? `Peak ${fmt(S.meas.peak)} N` : '';
+}
+function drawAll() {drawReadout(); drawStrip(); if (S.view === 'cal') drawCal(); else drawTrace()}
+function setView(v) {S.view = v; $('#vCal').setAttribute('aria-pressed', v === 'cal'); $('#vMeas').setAttribute('aria-pressed', v === 'meas'); $('#calView').classList.toggle('hide', v !== 'cal'); $('#measView').classList.toggle('hide', v !== 'meas'); schedule()}
+function setSpan(s) {S.span = s; $('#v20').setAttribute('aria-pressed', !!s); $('#vAll').setAttribute('aria-pressed', !s); schedule()}
+
+/* ---------- wiring ---------- */
+window.addEventListener('error', e => log('App error: ' + (e.error?.stack || e.message), true));
+window.addEventListener('unhandledrejection', e => log('App error: ' + (e.reason?.stack || e.reason), true));
+$('#strip').insertAdjacentHTML('afterbegin', '<i></i>'.repeat(36));
+const roC = new ResizeObserver(schedule); roC.observe($('#figCal')); roC.observe($('#figTr'));
+$('#ver').textContent = 'Version ' + VERSION;
+$('#runName').value = defaultName();
+$('#demo').checked = store.get('fl.demo', '') === '1';
+$('#demo').onchange = () => {
+  store.set('fl.demo', $('#demo').checked ? '1' : '');
+  if ($('#demo').checked) {setDot('#dotSensor', 'ok'); note('#sensorMsg', 'Demo mode: a simulated sensor on a wrench arm.')}
+  else if (S.sensor instanceof SimSensor) S.sensor = null;
+  if (!$('#demo').checked) {const real = S.sensor?.connected; setDot('#dotSensor', real ? 'ok' : ''); note('#sensorMsg', real ? `Connected to ${S.sensor.name}.` : btText())}
+  busy();
+};
+function btText() {
+  if (!window.isSecureContext) return 'Bluetooth needs the page to be opened over https.';
+  if (!navigator.bluetooth) return 'This browser cannot use Bluetooth. Open the page in Chrome or Edge on Windows, Mac, ChromeOS or Android. Demo mode works anywhere.';
+  return 'Switch the sensor on, press Connect and pick it from the list. Its 6-digit ID is printed on the case. Close SPARKvue first.';
+}
+$('#connBtn').onclick = connect; $('#discBtn').onclick = disconnect;
+$('#calBtn').onclick = () => S.mode === 'cal' ? calFinish() : calStart();
+$('#calCancel').onclick = () => {if (S.cal) S.cal.cancel = true; stopStream(); note('#calMsg', 'Calibration cancelled.')};
+$('#calSave').onclick = calSave; $('#calDiscard').onclick = calDiscard;
+$('#checkBtn').onclick = () => {if (S.mode === 'check') {stopStream(); return} const src = source('cal'); if (src) {setView('cal'); startStream(src, 'check')}};
+$('#startBtn').onclick = measStart;
+$('#useHist').onclick = useHistory; $('#calHist').onchange = showSaved;
+$('#expCal').onclick = exportCal; $('#delCal').onclick = deleteCal;
+$('#impCal').onclick = $('#impCal0').onclick = () => $('#impFile').click();
+$('#impFile').onchange = e => {const f = e.target.files[0]; e.target.value = ''; if (f) importCal(f)};
+$('#dlRun').onclick = () => S.meas && downloadRun(S.meas.name);
+$('#dlHist').onclick = () => $('#runHist').value && downloadRun($('#runHist').value);
+$('#delRun').onclick = deleteRun;
+$('#stopBtn').onclick = () => {if (S.mode === 'cal') calFinish(); else stopStream()};
+$('#tareBtn').onclick = () => {const L = S.live; if (S.meas && L?.cor != null) {S.meas.shift += L.cor; S.meas.pending = 'rezero'; S.meas.mk.push({t: S.meas.pts.at(-1)?.t || 0, label: 'zero'}); note('#runMsg', 'Re-zeroed: the sensor must be unloaded at this moment.')}};
+$('#markBtn').onclick = () => {const R = S.meas; if (!R) return; R.marks++; R.pending = 'M' + R.marks; R.mk.push({t: R.pts.at(-1)?.t || 0, label: 'M' + R.marks}); schedule()};
+$('#vCal').onclick = () => setView('cal'); $('#vMeas').onclick = () => setView('meas');
+$('#v20').onclick = () => setSpan(20); $('#vAll').onclick = () => setSpan(0);
+document.addEventListener('keydown', e => {if (S.mode === 'measure' && !e.target.matches('input,select') && (e.key === 'm' || e.key === 'M')) $('#markBtn').click()});
+window.addEventListener('beforeunload', e => {if (S.mode === 'measure' || S.mode === 'cal') {flushRows(); e.preventDefault(); e.returnValue = ''}});
+
+/* ---------- install and updates ---------- */
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => {e.preventDefault(); installEvt = e; $('#installBtn').classList.remove('hide')});
+$('#installBtn').onclick = async () => {if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; $('#installBtn').classList.add('hide')};
+window.addEventListener('appinstalled', () => $('#installBtn').classList.add('hide'));
+async function checkUpdate() {
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) return;
+    const v = (await r.json()).version; if (v && v !== VERSION) $('#update').classList.remove('hide');
+  } catch {}
+}
+$('#updBtn').onclick = () => {if (S.mode && !confirm('A recording is running. Reload anyway? The run so far is kept.')) return; flushRows(); location.reload()};
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).catch(e => log('Offline support is off: ' + e.message));
+setInterval(checkUpdate, 10 * 60 * 1000); document.addEventListener('visibilitychange', () => {if (!document.hidden) checkUpdate()});
+
+(async () => {
+  note('#sensorMsg', $('#demo').checked ? 'Demo mode: a simulated sensor on a wrench arm.' : btText(), !$('#demo').checked && !navigator.bluetooth);
+  if ($('#demo').checked) setDot('#dotSensor', 'ok');
+  if (navigator.bluetooth?.getAvailability) navigator.bluetooth.getAvailability().then(on => {if (!on && !$('#demo').checked) note('#sensorMsg', 'Bluetooth looks switched off on this computer. Turn it on, then press Connect.', true)}).catch(() => {});
+  await loadCalib(); await refreshRuns(); busy(); schedule(); checkUpdate();
+})();
+
+}
+</script>
+</body>
+</html>
