@@ -15,6 +15,21 @@ Force Logger reads a PASCO Wireless Force Acceleration Sensor (PS-3202) over Blu
 2. **Calibrate:** mount the sensor as it will be used, press **Start calibration** and hold it still for 2 s. Turn the wrench slowly through every angle it will reach, both ways, then press **Finish** and **Save**. The calibration is kept in the browser and loads every time you open the page. Calibrate again only if the sensor is mounted differently or something is added to it.
 3. **Measure:** press **Start**. Leave the sensor still and unloaded for the first 1.5 s while it re-zeroes. Press **Stop** when done, then **Download CSV**.
 
+**Resolution** (step 3) rounds force to 0.1 N, 0.01 N or 0.001 N in the readouts, the graph and the CSV. **Full** keeps every step the sensor makes, about 0.002 N. Calibration always uses full resolution.
+
+## Working with the graph
+
+- **Zoom:** scroll the mouse wheel. Over the time or force axis, the wheel zooms only that axis. Dragging along an axis stretches it. Pinch on a touch screen. The **+** and **−** buttons also zoom.
+- **Pan** tool: drag to move around.
+- **Zoom box** tool: drag a rectangle to zoom into it.
+- **Scale to fit:** shows everything again. Double-clicking the graph does the same.
+- **Point values:** hover over the graph to see the nearest point's time, force, raw force and tilt. With the **Coordinates** tool, click points to pin their values; click again to unpin.
+- **Select** tool (or Shift-drag with any tool): pick a time range. The Analysis panel then shows the number of points, mean, minimum, maximum, standard deviation and area (impulse, N·s) for that range. With nothing selected, it uses the range in view.
+- **Curve fit:** linear (with uncertainties), proportional, quadratic, cubic, exponential, power, inverse or sine, fitted to the selected range. The panel shows the parameters, R² and RMSE.
+- **Table:** lists every point in the selection or view. Click a row to mark that point on the graph.
+- **Show:** switch between force and raw force, either one alone, or tilt.
+- **Saved runs:** **Show on graph** opens an earlier run for the same analysis.
+
 To install it as an app with its own window, use **Install as app** in the page, or the install icon in the address bar. It updates itself whenever a new version is published here.
 
 ## Where data is kept

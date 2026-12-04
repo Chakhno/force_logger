@@ -1,6 +1,6 @@
 // Force Logger service worker: always tries the network first, so a new version arrives on the next load,
 // and falls back to the last copy it saw when the computer is offline.
-const CACHE = 'force-logger-2026.12.04-1';
+const CACHE = 'force-logger-2026.12.04-2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}))});
 self.addEventListener('activate', e => e.waitUntil((async () => {

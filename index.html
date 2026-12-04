@@ -18,7 +18,7 @@
    COLOUR white ground, ink #0b0b10, signal green #00a862, mist #eafaf2; night #07130d
    TYPE Space Grotesk 500 for readouts and titles + Inter for everything else
    LAYOUT laptop: steps in a left column, readouts across the top right, chart and results below; narrow: steps above */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e8f3ee);--ink2:light-dark(#4d5a55,#9fb3aa);--mist:light-dark(#eafaf2,#0d2219);--line:light-dark(#d6e4dd,#1d3a2d);--green:light-dark(#00a862,#2fd18a);--greenink:light-dark(#ffffff,#05140d);--raw:light-dark(#a7b2ad,#4f6a5e);--warn:light-dark(#b3261e,#ff8a80);--field:light-dark(#ffffff,#0a1b13);--live:light-dark(#d9480f,#ffa94d)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e8f3ee);--ink2:light-dark(#4d5a55,#9fb3aa);--mist:light-dark(#eafaf2,#0d2219);--line:light-dark(#d6e4dd,#1d3a2d);--green:light-dark(#00a862,#2fd18a);--greenink:light-dark(#ffffff,#05140d);--raw:light-dark(#a7b2ad,#4f6a5e);--warn:light-dark(#b3261e,#ff8a80);--field:light-dark(#ffffff,#0a1b13);--live:light-dark(#d9480f,#ffa94d);--fit:light-dark(#6d28d9,#c4a7ff)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -71,7 +71,25 @@ main{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100%;mi
 .stat .num{font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .view{display:grid;gap:10px;min-height:0}
 #calView{grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);grid-template-rows:minmax(0,1fr) auto}
-#measView{grid-template-rows:auto minmax(0,1fr)}
+#measView{grid-template-rows:auto auto minmax(0,1fr)}
+.tools{gap:6px}
+.tools button,.tools select{min-height:34px;padding:5px 10px;font-size:13px}
+.tools .seg button{min-height:34px}
+.tools label{display:flex;align-items:center;gap:6px}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:10px;min-height:0}
+.anp{display:flex;flex-direction:column;gap:6px}
+.anp h3{font:500 14px "Space Grotesk",Inter,sans-serif;margin:4px 0 0}
+.anp select{width:100%}
+#tbBody{min-height:0;overflow:auto;flex:1}
+#tbl{margin-top:4px}
+#tbl tbody tr{cursor:pointer}
+#tbl tbody tr:hover{background:var(--mist)}
+#tbl thead th{position:sticky;top:0;background:var(--bg)}
+.hint{font-size:12px;color:var(--ink2);margin:0}
+.fitbtn{position:absolute;right:10px;bottom:36px;min-height:30px;padding:3px 10px;font-size:12px;font-weight:500;opacity:.85}
+#legTr{left:62px;right:12px;justify-content:flex-end}
+#legTr .ttl{margin-right:auto;color:var(--ink)}
+.fig canvas{touch-action:none}
 .fig{position:relative;border:1px solid var(--line);border-radius:10px;min-height:260px;overflow:hidden}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
 .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--ink2);padding:24px;pointer-events:none;font-size:14px}
@@ -104,8 +122,8 @@ pre .e{color:var(--warn)}
 .foot a{color:inherit}
 .step .sm{min-height:34px;padding:5px 10px;font-weight:500}
 .hide{display:none!important}
-@media(max-width:1100px){#calView{grid-template-columns:1fr;grid-template-rows:minmax(0,1.3fr) minmax(0,1fr) auto}#calView .fig{min-height:0}}
-@media(max-width:900px){body{overflow:auto}.app{grid-template-columns:1fr;grid-template-rows:auto;height:auto;overflow:visible}aside{border-right:0;border-bottom:1px solid var(--line);overflow:visible}main{height:auto;overflow:visible}#calView{grid-template-rows:auto auto auto}.fig{min-height:320px}.res{max-height:none}}
+@media(max-width:1100px){.mgrid{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.anp{max-height:260px}#calView{grid-template-columns:1fr;grid-template-rows:minmax(0,1.3fr) minmax(0,1fr) auto}#calView .fig{min-height:0}}
+@media(max-width:900px){body{overflow:auto}.app{grid-template-columns:1fr;grid-template-rows:auto;height:auto;overflow:visible}aside{border-right:0;border-bottom:1px solid var(--line);overflow:visible}main{height:auto;overflow:visible}#calView{grid-template-rows:auto auto auto}.fig{min-height:320px}.res{max-height:none}.anp{max-height:none}}
 </style>
 </head>
 <body>
@@ -149,13 +167,15 @@ pre .e{color:var(--warn)}
     <h2><span class="dot" id="dotRun"></span>3. Measure</h2>
     <div class="row"><input type="text" id="runName" aria-label="Run name" autocomplete="off"><button class="go" id="startBtn" disabled>Start</button></div>
     <label class="check"><input type="checkbox" id="rezero" checked> Re-zero for 1.5 s at the start (sensor still and unloaded). Keep this on: the sensor's zero shifts a little each time it is switched on. The tilt curve is kept.</label>
+    <div class="row" style="margin-top:4px"><span class="cap">Resolution</span><div class="seg" role="group" aria-label="Force resolution" id="resSeg"><button data-r="0.1">0.1 N</button><button data-r="0.01">0.01 N</button><button data-r="0.001">0.001 N</button><button data-r="full">Full</button></div></div>
+    <p class="hint" id="resNote" style="margin-top:4px"></p>
     <p class="note" id="startHint"></p>
     <p class="note" id="runMsg"></p>
     <button class="go hide" id="dlRun">Download CSV</button>
     <div class="runs hide" id="runsBox">
       <p class="note" style="margin-top:0">Saved runs</p>
       <div class="row" style="margin-top:6px"><select id="runHist" aria-label="Saved runs"></select></div>
-      <div class="row" style="margin-top:6px"><button class="sm" id="dlHist">Download CSV</button><button class="sm" id="delRun">Delete</button></div>
+      <div class="row" style="margin-top:6px"><button class="sm" id="viewRun">Show on graph</button><button class="sm" id="dlHist">Download CSV</button><button class="sm" id="delRun">Delete</button></div>
     </div>
   </div>
 
@@ -180,6 +200,7 @@ pre .e{color:var(--warn)}
     <div class="fig" id="figCal">
       <canvas id="cvCal"></canvas>
       <div class="legend"><span class="ttl" id="calTitle">Force with nothing attached, against tilt</span><span><i class="d" style="background:var(--ink2)"></i>Used</span><span><i class="d" style="background:var(--raw)"></i>Rejected</span><span><i style="background:var(--green)"></i>Fitted zero curve</span><span><i class="d" style="background:var(--live)"></i>Now</span></div>
+      <button class="fitbtn" id="calFit" title="Or double-click the graph">Scale to fit</button>
       <div class="empty" id="calEmpty">Force with nothing attached, plotted against tilt, appears here during calibration.</div>
     </div>
     <div class="res" id="res"><h2>Calibration</h2><p class="cap">No calibration yet. Its fitted curve, the numbers behind it and a tilt-by-tilt comparison will show here.</p></div>
@@ -193,10 +214,35 @@ pre .e{color:var(--warn)}
   <section class="view hide" id="measView">
     <div class="bar"><button id="tareBtn" disabled>Re-zero now</button><button id="markBtn" disabled>Marker</button><span class="cap" id="peakMsg"></span>
       <div class="seg" role="group" aria-label="Time span" style="margin-left:auto"><button id="v20" aria-pressed="true">Last 20 s</button><button id="vAll" aria-pressed="false">Whole run</button></div></div>
-    <div class="fig" id="figTr">
-      <canvas id="cvTr"></canvas>
-      <div class="legend"><span><i style="background:var(--green)"></i>Force (tilt-zeroed)</span><span><i style="background:var(--raw)"></i>Raw</span></div>
-      <div class="empty" id="trEmpty">No measurement yet. Calibrate, then press Start in step 3.</div>
+    <div class="bar tools">
+      <div class="seg" role="group" aria-label="Graph tool" id="toolSeg"><button data-tool="pan" aria-pressed="true">Pan</button><button data-tool="box" aria-pressed="false">Zoom box</button><button data-tool="select" aria-pressed="false">Select</button><button data-tool="pin" aria-pressed="false">Coordinates</button></div>
+      <button id="zIn" title="Zoom in" aria-label="Zoom in">+</button><button id="zOut" title="Zoom out" aria-label="Zoom out">−</button><button id="zFit" title="Or double-click the graph">Scale to fit</button>
+      <label class="cap">Show <select id="ySel"><option value="both">Force and raw</option><option value="force">Force</option><option value="raw">Raw force</option><option value="tilt">Tilt</option></select></label>
+      <button id="pinClr" class="hide">Clear pins</button>
+      <p class="hint" id="toolHint" style="flex-basis:100%"></p>
+    </div>
+    <div class="mgrid">
+      <div class="fig" id="figTr">
+        <canvas id="cvTr"></canvas>
+        <div class="legend" id="legTr"><span class="ttl" id="trTitle"></span><span data-k="cor"><i style="background:var(--green)"></i>Force (tilt-zeroed)</span><span data-k="raw"><i style="background:var(--raw)"></i>Raw</span><span data-k="th"><i style="background:var(--live)"></i>Tilt</span><span id="legFit"><i style="background:var(--fit)"></i>Fit</span></div>
+        <div class="empty" id="trEmpty">No measurement yet. Calibrate, then press Start in step 3, or open a saved run.</div>
+        <p class="hint hide" id="viewHint" style="position:absolute;left:70px;bottom:36px;background:var(--bg);padding:2px 6px;border-radius:6px">View is fixed while you look around. Scale to fit to follow the live data again.</p>
+      </div>
+      <div class="res anp" id="anp">
+        <div class="seg" role="group" aria-label="Panel"><button id="tabAn" aria-pressed="true">Analysis</button><button id="tabTb" aria-pressed="false">Table</button></div>
+        <div id="anBody">
+          <p class="cap" id="anRange" style="margin:2px 0 0"></p>
+          <button class="sm hide" id="selClr" style="min-height:30px;padding:3px 10px;font-size:12px;margin-top:4px">Clear selection</button>
+          <div class="kv" id="anStats"></div>
+          <h3>Curve fit</h3>
+          <select id="fitSel" aria-label="Curve fit"><option value="">None</option><option value="linear">Linear: m·t + b</option><option value="proportional">Proportional: A·t</option><option value="quadratic">Quadratic: A·t² + B·t + C</option><option value="cubic">Cubic</option><option value="exponential">Exponential: A·e^(B·t) + C</option><option value="power">Power: A·t^B</option><option value="inverse">Inverse: A/t + B</option><option value="sine">Sine: A·sin(B·t + C) + D</option></select>
+          <div id="fitOut"></div>
+        </div>
+        <div id="tbBody" class="hide">
+          <p class="cap" id="tbNote" style="margin:2px 0 0"></p>
+          <table id="tbl"><thead><tr><th>t, s</th><th>Force, N</th><th>Raw, N</th><th>Tilt, °</th><th>Zero, N</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -205,7 +251,7 @@ pre .e{color:var(--warn)}
 </div>
 <script type="module">
 {
-const VERSION = '2026.12.04-1';
+const VERSION = '2026.12.04-2';
 const $ = s => document.querySelector(s);
 const store = {get(k, d) {try {return localStorage.getItem(k) ?? d} catch {return d}}, set(k, v) {try {localStorage.setItem(k, v)} catch {}}};
 const D = 180 / Math.PI, AX = 'xyz';
@@ -344,7 +390,8 @@ function busy() {
   $('#connBtn').disabled = b || demo || !navigator.bluetooth; $('#discBtn').disabled = b; $('#demo').disabled = b;
   $('#connBtn').textContent = S.sensor && !(S.sensor instanceof SimSensor) && !S.sensor.connected ? 'Reconnect' : 'Connect sensor';
   $('#discBtn').classList.toggle('hide', !(S.sensor && !(S.sensor instanceof SimSensor) && S.sensor.connected) || demo);
-  $('#stopBtn').disabled = !b;
+  $('#stopBtn').disabled = !b; for (const x of document.querySelectorAll('#resSeg button')) x.disabled = S.mode === 'measure';
+  $('#viewRun').disabled = S.mode === 'measure';
   $('#tareBtn').disabled = !(S.mode === 'measure' && S.meas?.ready); $('#markBtn').disabled = !(S.mode === 'measure' && S.meas?.ready);
   $('#calBtn').textContent = S.mode === 'cal' ? 'Finish' : 'Start calibration';
   $('#checkBtn').textContent = S.mode === 'check' ? 'Stop check' : 'Check calibration';
@@ -652,7 +699,7 @@ function onRaw(m) {
   } else if (calib) {
     live.th = tiltNow(S.mode === 'measure' && S.meas?.P || calib.P, m, S.filt); live.z = zeroAt(calib.M, live.th) + (S.mode === 'measure' ? S.meas?.shift || 0 : 0); live.cor = m.F - live.z;
     live.out = live.th < calib.lo - 5 || live.th > calib.hi + 5;
-    if (S.mode === 'check') note('#checkMsg', live.out ? `Tilt ${live.th.toFixed(0)}° is outside the calibrated range.` : `Force ${fmt(live.cor)} N at ${live.th.toFixed(0)}°: it should stay within a few hundredths of 0.`, live.out);
+    if (S.mode === 'check') note('#checkMsg', live.out ? `Tilt ${live.th.toFixed(0)}° is outside the calibrated range.` : `Force ${fmt(live.cor, rdec())} N at ${live.th.toFixed(0)}°: it should stay within a few hundredths of 0.`, live.out);
     if (S.mode === 'measure') measSample(m, live);
   }
   S.live = live; schedule();
@@ -672,8 +719,9 @@ function measSample(m, live) {
     live.cor = null; return;
   }
   if (R.t0 == null) R.t0 = m.t;
-  const t = m.t - R.t0; R.pts.push({t, raw: m.F, cor: live.cor}); if (live.cor > R.peak) R.peak = live.cor;
-  R.buf.push([t.toFixed(3), m.F.toFixed(4), live.th.toFixed(2), live.z.toFixed(4), live.cor.toFixed(4), live.out ? 1 : 0, R.pending].join(',')); R.pending = '';
+  const t = m.t - R.t0, d = R.dec, raw = rr(m.F), z = rr(live.z), cor = rr(live.cor), th = +live.th.toFixed(2);
+  R.pts.push({t, raw, cor, th, z}); if (cor > R.peak) R.peak = cor;
+  R.buf.push([t.toFixed(3), raw.toFixed(d), th.toFixed(2), z.toFixed(d), cor.toFixed(d), live.out ? 1 : 0, R.pending].join(',')); R.pending = '';
 }
 
 /* ---------- measurement ---------- */
@@ -682,7 +730,8 @@ async function measStart() {
   const src = source('load'); if (!src || !calib) return;
   const name = ($('#runName').value.trim() || defaultName()).replace(/[^\w.-]+/g, '_').replace(/\.csv$/i, ''); $('#runName').value = name;
   if (await DB.get('runs', name).catch(() => null)) {note('#runMsg', 'A run with this name exists. Choose another name.', true); return}
-  S.meas = {name, csv: RUN_HEAD, created: new Date().toISOString(), calib: calib.raw, pts: [], buf: [], mk: [], marks: 0, shift: 0, ready: !$('#rezero').checked, zs: [], t0: null, peak: -Infinity, pending: ''};
+  S.shown = null; chartT.view = null; chartT.sel = null; chartT.pins = []; S.anDirty = true;
+  S.meas = {name, csv: RUN_HEAD, created: new Date().toISOString(), calib: calib.raw, res: resKey, dec: rdec(), pts: [], buf: [], mk: [], marks: 0, shift: 0, ready: !$('#rezero').checked, zs: [], t0: null, peak: -Infinity, pending: ''};
   await saveRun(S.meas);
   S.meas.timer = setInterval(flushRows, 1000);
   $('#dlRun').classList.add('hide'); setDot('#dotRun', 'live');
@@ -692,7 +741,7 @@ async function measStart() {
 async function saveRun(R) {
   try {
     await DB.put('runcsv', R.csv, R.name);
-    await DB.put('runs', {name: R.name, created: R.created, samples: R.pts.length, peak: isFinite(R.peak) ? R.peak : null, shift: R.shift, sensor: S.sensor?.name || null, calibration: R.calib});
+    await DB.put('runs', {name: R.name, created: R.created, samples: R.pts.length, peak: isFinite(R.peak) ? R.peak : null, shift: R.shift, resolution_N: R.res, sensor: S.sensor?.name || null, calibration: R.calib});
   } catch (e) {if (!R.warned) {R.warned = true; log('Could not keep the run in this browser (' + e.message + '). Download it before closing the page.', true)}}
 }
 async function flushRows() {const R = S.meas; if (!R || !R.buf.length) return; R.csv += R.buf.join('\n') + '\n'; R.buf = []; await saveRun(R)}
@@ -717,59 +766,400 @@ async function downloadRun(name) {
 async function deleteRun() {
   const name = $('#runHist').value; if (!name || (S.mode === 'measure' && S.meas?.name === name)) return;
   if (!confirm(`Delete the run ${name} from this browser? Download it first if you need it.`)) return;
-  await DB.del('runs', name); await DB.del('runcsv', name); await refreshRuns();
+  await DB.del('runs', name); await DB.del('runcsv', name); if (S.shown?.name === name) S.shown = null; await refreshRuns(); schedule();
 }
 
-/* ---------- drawing ---------- */
+/* ---------- statistics and curve fits ---------- */
+function solveN(A, b) {
+  const n = b.length, a = A.map((r, i) => [...r, b[i]]);
+  for (let i = 0; i < n; i++) {
+    let p = i; for (let j = i + 1; j < n; j++) if (Math.abs(a[j][i]) > Math.abs(a[p][i])) p = j;
+    [a[i], a[p]] = [a[p], a[i]]; if (Math.abs(a[i][i]) < 1e-300) return null;
+    for (let j = 0; j < n; j++) if (j !== i) {const f = a[j][i] / a[i][i]; if (f) for (let k = i; k <= n; k++) a[j][k] -= f * a[i][k]}
+  }
+  return a.map((r, i) => r[n] / r[i]);
+}
+function invN(A) {const n = A.length, out = A.map(() => new Array(n).fill(0)); for (let j = 0; j < n; j++) {const e = new Array(n).fill(0); e[j] = 1; const c = solveN(A, e); if (!c) return null; for (let i = 0; i < n; i++) out[i][j] = c[i]} return out}
+function stats(xs, ys) {
+  const n = ys.length; if (!n) return null;
+  let s = 0, mn = Infinity, mx = -Infinity, imn = 0, imx = 0, area = 0;
+  for (let i = 0; i < n; i++) {const y = ys[i]; s += y; if (y < mn) {mn = y; imn = i} if (y > mx) {mx = y; imx = i} if (i) area += (xs[i] - xs[i - 1]) * (y + ys[i - 1]) / 2}
+  const mean = s / n; let ss = 0; for (const y of ys) ss += (y - mean) ** 2;
+  return {n, mean, min: mn, max: mx, xmin: xs[imn], xmax: xs[imx], sd: n > 1 ? Math.sqrt(ss / (n - 1)) : 0, area, x0: xs[0], x1: xs[n - 1]};
+}
+// Levenberg–Marquardt least squares with a numeric Jacobian.
+function lm(f, p0, xs, ys, maxIt = 200) {
+  let p = p0.slice(), lam = 1e-3; const m = p.length, n = xs.length;
+  const rss = q => {let s = 0; for (let i = 0; i < n; i++) {const r = ys[i] - f(q, xs[i]); s += r * r} return s};
+  let r0 = rss(p); if (!isFinite(r0)) return null;
+  for (let it = 0; it < maxIt; it++) {
+    const J = new Array(n), res = new Array(n);
+    const hs = p.map(v => 1e-7 * (Math.abs(v) + 1e-7));
+    for (let i = 0; i < n; i++) {const y0 = f(p, xs[i]); res[i] = ys[i] - y0; J[i] = p.map((v, j) => {const q = p.slice(); q[j] += hs[j]; return (f(q, xs[i]) - y0) / hs[j]})}
+    const A = Array.from({length: m}, () => new Array(m).fill(0)), g = new Array(m).fill(0);
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {g[j] += J[i][j] * res[i]; for (let k = 0; k < m; k++) A[j][k] += J[i][j] * J[i][k]}
+    let improved = false;
+    while (lam < 1e12) {
+      const B = A.map((row, j) => row.map((v, k) => j === k ? v * (1 + lam) + 1e-300 : v)), dp = solveN(B, g);
+      if (dp && dp.every(isFinite)) {const q = p.map((v, j) => v + dp[j]), r1 = rss(q); if (isFinite(r1) && r1 <= r0) {const rel = (r0 - r1) / (r0 + 1e-300); p = q; r0 = r1; lam = Math.max(lam / 4, 1e-12); improved = true; if (rel < 1e-12) it = maxIt; break}}
+      lam *= 5;
+    }
+    if (!improved) break;
+  }
+  return {p, rss: r0};
+}
+function polyFit(xs, ys, deg) {
+  const n = xs.length; if (n <= deg) return null;
+  const xm = xs.reduce((a, b) => a + b, 0) / n; let sc = 0; for (const x of xs) sc = Math.max(sc, Math.abs(x - xm)); sc = sc || 1;
+  const m = deg + 1, A = Array.from({length: m}, () => new Array(m).fill(0)), b = new Array(m).fill(0);
+  for (let i = 0; i < n; i++) {const u = (xs[i] - xm) / sc, pw = [1]; for (let k = 1; k < m; k++) pw.push(pw[k - 1] * u); for (let j = 0; j < m; j++) {b[j] += pw[j] * ys[i]; for (let k = 0; k < m; k++) A[j][k] += pw[j] * pw[k]}}
+  const c = solveN(A, b); if (!c) return null;
+  // expand sum c_k ((x - xm)/sc)^k into powers of x
+  const out = new Array(m).fill(0), binom = (a, k) => {let r = 1; for (let i = 1; i <= k; i++) r = r * (a - k + i) / i; return r};
+  for (let k = 0; k < m; k++) for (let j = 0; j <= k; j++) out[j] += c[k] / sc ** k * binom(k, j) * (-xm) ** (k - j);
+  return out.reverse();   // highest power first
+}
+const FITS = {
+  linear: {name: 'Linear', eq: 'y = m·x + b', names: ['m', 'b'], f: (p, x) => p[0] * x + p[1], fit: (xs, ys) => polyFit(xs, ys, 1)},
+  proportional: {name: 'Proportional', eq: 'y = A·x', names: ['A'], f: (p, x) => p[0] * x, fit: (xs, ys) => {let sxy = 0, sxx = 0; xs.forEach((x, i) => {sxy += x * ys[i]; sxx += x * x}); return sxx ? [sxy / sxx] : null}},
+  quadratic: {name: 'Quadratic', eq: 'y = A·x² + B·x + C', names: ['A', 'B', 'C'], f: (p, x) => (p[0] * x + p[1]) * x + p[2], fit: (xs, ys) => polyFit(xs, ys, 2)},
+  cubic: {name: 'Cubic', eq: 'y = A·x³ + B·x² + C·x + D', names: ['A', 'B', 'C', 'D'], f: (p, x) => ((p[0] * x + p[1]) * x + p[2]) * x + p[3], fit: (xs, ys) => polyFit(xs, ys, 3)},
+  exponential: {name: 'Exponential', eq: 'y = A·e^(B·x) + C', names: ['A', 'B', 'C'], f: (p, x) => p[0] * Math.exp(p[1] * x) + p[2], fit: (xs, ys) => {
+    // fit in u = x − x0 for good conditioning, then move A back to x
+    const x0 = xs[0], us = xs.map(x => x - x0), f = (p, u) => p[0] * Math.exp(p[1] * u) + p[2];
+    const lo = Math.min(...ys), hi = Math.max(...ys), r = hi - lo || 1; let best = null;
+    for (const c0 of [lo - .05 * r, hi + .05 * r, lo - r, hi + r, 0]) {
+      const zs = ys.map(y => y - c0); if (!zs.every(z => z > 0) && !zs.every(z => z < 0)) continue;
+      const s = Math.sign(zs[0]), l = polyFit(us, zs.map(z => Math.log(Math.abs(z))), 1); if (!l) continue;
+      const fit = lm(f, [s * Math.exp(l[1]), l[0], c0], us, ys); if (fit && (!best || fit.rss < best.rss)) best = fit;
+    }
+    if (!best) return null; const [A, B, C] = best.p, A0 = A * Math.exp(-B * x0);
+    return isFinite(A0) ? [A0, B, C] : null;
+  }},
+  power: {name: 'Power', eq: 'y = A·x^B', names: ['A', 'B'], f: (p, x) => p[0] * Math.pow(x, p[1]), needPos: true, fit: (xs, ys) => {
+    const ok = xs.map((x, i) => x > 0 && ys[i] !== 0), X = xs.filter((x, i) => ok[i]), Y = ys.filter((y, i) => ok[i]); if (X.length < 3) return null;
+    const s = Math.sign(Y.reduce((a, b) => a + b, 0)) || 1, Z = X.map((x, i) => [Math.log(x), Y[i] * s]).filter(z => z[1] > 0);
+    const l = Z.length >= 2 ? polyFit(Z.map(z => z[0]), Z.map(z => Math.log(z[1])), 1) : [1, 0];
+    const fit = lm((p, x) => p[0] * Math.pow(x, p[1]), [s * Math.exp(l[1]), l[0]], X, Y); return fit?.p || null;
+  }},
+  inverse: {name: 'Inverse', eq: 'y = A/x + B', names: ['A', 'B'], f: (p, x) => p[0] / x + p[1], fit: (xs, ys) => {const k = xs.map((x, i) => i).filter(i => xs[i] !== 0); return k.length < 2 ? null : polyFit(k.map(i => 1 / xs[i]), k.map(i => ys[i]), 1)}},
+  sine: {name: 'Sine', eq: 'y = A·sin(B·x + C) + D', names: ['A', 'B', 'C', 'D'], f: (p, x) => p[0] * Math.sin(p[1] * x + p[2]) + p[3], fit: (xs, ys) => {
+    const n = xs.length; if (n < 6) return null;
+    const D = ys.reduce((a, b) => a + b, 0) / n, A = (Math.max(...ys) - Math.min(...ys)) / 2 || 1, span = xs[n - 1] - xs[0] || 1;
+    const cr = []; for (let i = 1; i < n; i++) if ((ys[i - 1] - D) * (ys[i] - D) < 0) cr.push(xs[i]);
+    const periods = cr.length >= 3 ? [2 * (cr[cr.length - 1] - cr[0]) / (cr.length - 1)] : [span, span / 2, 2 * span];
+    const x0 = xs[0], us = xs.map(x => x - x0), f = (p, u) => p[0] * Math.sin(p[1] * u + p[2]) + p[3]; let best = null;
+    for (const T of periods) for (let k = 0; k < 8; k++) {const fit = lm(f, [A, 2 * Math.PI / T, k * Math.PI / 4, D], us, ys, 80); if (fit && (!best || fit.rss < best.rss)) best = fit}
+    if (!best) return null; let [a, b, c, d] = best.p; if (a < 0) {a = -a; c += Math.PI} if (b < 0) {b = -b; c = Math.PI - c}
+    c = c - b * x0; c = ((c % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; return [a, b, c, d];
+  }},
+};
+function runFit(kind, xs, ys) {
+  const F = FITS[kind]; if (!F || xs.length < F.names.length + 1) return null;
+  let p;
+  if (F.fit.length && ['exponential', 'power', 'sine'].includes(kind) && xs.length > 3000) {
+    // iterative fits: search on an even subsample, then polish on every point
+    const k = Math.ceil(xs.length / 3000), sx = xs.filter((x, i) => i % k === 0), sy = ys.filter((y, i) => i % k === 0);
+    p = F.fit(sx, sy); if (p && kind !== 'exponential') {const r = lm(F.f, p, xs, ys, 15); if (r && r.p.every(isFinite)) p = r.p}
+  } else p = F.fit(xs, ys);
+  if (!p || !p.every(isFinite)) return null;
+  const n = xs.length, mean = ys.reduce((a, b) => a + b, 0) / n; let rss = 0, tss = 0, used = 0;
+  for (let i = 0; i < n; i++) {if (F.needPos && xs[i] <= 0) continue; const e = ys[i] - F.f(p, xs[i]); if (!isFinite(e)) continue; rss += e * e; tss += (ys[i] - mean) ** 2; used++}
+  const out = {kind, p, n: used, r2: tss > 0 ? 1 - rss / tss : 1, rmse: Math.sqrt(rss / Math.max(1, used)), se: null};
+  if (kind === 'linear' && used > 2) {   // standard errors of slope and intercept
+    const xm = xs.reduce((a, b) => a + b, 0) / n; let sxx = 0; for (const x of xs) sxx += (x - xm) ** 2;
+    const s2 = rss / (used - 2); out.se = [Math.sqrt(s2 / sxx), Math.sqrt(s2 * (1 / n + xm * xm / sxx))];
+  }
+  return out;
+}
+
+/* ---------- interactive chart ---------- */
+// Series types: line (points sorted by x), dots, fn (y = f(x)), band (x-range shading), point (one marker, optional stem), vlines (labelled markers).
+// Mouse/touch: wheel zooms (over an axis: that axis only); drag pans (or box-zooms / selects, by tool); drag on an axis stretches it;
+// double-click scales to fit; hover shows the nearest point; the Coordinates tool pins points.
+class Chart {
+  constructor(cv, o = {}) {
+    this.cv = cv; this.o = {L: 62, B: 30, T: 12, R: 14, xu: '', yu: '', ...o};
+    this.view = null; this.tool = 'pan'; this.sel = null; this.pins = []; this.hover = null; this.spec = {series: []}; this.fitKind = '';
+    this.ptr = new Map(); this.drag = null; this.an = null; this.anKey = ''; this.onChange = null;
+    cv.style.touchAction = 'none';
+    cv.addEventListener('pointerdown', e => this.down(e));
+    cv.addEventListener('pointermove', e => this.move(e));
+    cv.addEventListener('pointerup', e => this.up(e)); cv.addEventListener('pointercancel', e => this.up(e, true));
+    cv.addEventListener('pointerleave', () => {if (!this.drag) {this.hover = null; this.request()}});
+    cv.addEventListener('wheel', e => this.wheel(e), {passive: false});
+    cv.addEventListener('dblclick', () => this.fitView());
+  }
+  request() {schedule()}
+  changed() {this.onChange?.(); this.request()}
+  fitView() {this.view = null; this.changed()}
+  zoom(f, ax = 'xy', cx, cy) {
+    const v = this.cur(); if (!v) return; const fr = this.fr;
+    const mx = cx == null ? (v.x0 + v.x1) / 2 : this.px2x(cx), my = cy == null ? (v.y0 + v.y1) / 2 : this.py2y(cy);
+    const n = {...v}; if (ax.includes('x')) {n.x0 = mx - (mx - v.x0) * f; n.x1 = mx + (v.x1 - mx) * f} if (ax.includes('y')) {n.y0 = my - (my - v.y0) * f; n.y1 = my + (v.y1 - my) * f}
+    if (n.x1 - n.x0 > 1e-9 && n.y1 - n.y0 > 1e-12) {this.view = n; this.changed()}
+  }
+  cur() {return this.view || this.autoV}
+  px2x(px) {const f = this.fr; return f.x0 + (px - f.L) / f.w * (f.x1 - f.x0)}
+  py2y(py) {const f = this.fr; return f.y1 - (py - f.T) / f.h * (f.y1 - f.y0)}
+  zone(px, py) {const f = this.fr; if (!f) return 'none'; if (px < f.L && py <= f.T + f.h) return 'y'; if (py > f.T + f.h && px >= f.L) return 'x'; if (px >= f.L && py >= f.T && py <= f.T + f.h) return 'plot'; return 'none'}
+  pos(e) {const r = this.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]}
+  down(e) {
+    if (!this.fr) return; const [px, py] = this.pos(e); this.ptr.set(e.pointerId, [px, py]); this.cv.setPointerCapture(e.pointerId);
+    if (this.ptr.size === 2) {const [a, b] = [...this.ptr.values()]; this.drag = {pinch: true, d0: Math.hypot(a[0] - b[0], a[1] - b[1]), v0: {...this.cur()}, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]}; return}
+    const z = this.zone(px, py); if (z === 'none') return;
+    this.drag = {z, px, py, v0: {...this.cur()}, moved: false, x: this.px2x(px), y: this.py2y(py), tool: z === 'plot' ? (e.shiftKey ? 'select' : this.tool) : 'axis'};
+  }
+  move(e) {
+    const [px, py] = this.pos(e); if (this.ptr.has(e.pointerId)) this.ptr.set(e.pointerId, [px, py]);
+    const d = this.drag;
+    if (!d) {const z = this.zone(px, py); this.cv.style.cursor = z === 'x' ? 'ew-resize' : z === 'y' ? 'ns-resize' : z === 'plot' ? (this.tool === 'pan' ? 'grab' : 'crosshair') : 'default'; this.hover = z === 'plot' ? [px, py] : null; this.request(); return}
+    const f = this.fr, v = d.v0;
+    if (d.pinch) {if (this.ptr.size < 2) return; const [a, b] = [...this.ptr.values()], s = d.d0 / Math.max(10, Math.hypot(a[0] - b[0], a[1] - b[1])); const mx = v.x0 + (d.c[0] - f.L) / f.w * (v.x1 - v.x0), my = v.y1 - (d.c[1] - f.T) / f.h * (v.y1 - v.y0); this.view = {x0: mx - (mx - v.x0) * s, x1: mx + (v.x1 - mx) * s, y0: my - (my - v.y0) * s, y1: my + (v.y1 - my) * s}; this.changed(); return}
+    if (Math.hypot(px - d.px, py - d.py) > 3) d.moved = true; if (!d.moved) return;
+    const dx = (px - d.px) / f.w * (v.x1 - v.x0), dy = (py - d.py) / f.h * (v.y1 - v.y0);
+    if (d.tool === 'axis') {
+      if (d.z === 'x') {const s = Math.exp(-(px - d.px) / 150), mx = d.x; this.view = {...v, x0: mx - (mx - v.x0) * s, x1: mx + (v.x1 - mx) * s}}
+      else {const s = Math.exp((py - d.py) / 150), my = d.y; this.view = {...v, y0: my - (my - v.y0) * s, y1: my + (v.y1 - my) * s}}
+      this.changed();
+    } else if (d.tool === 'pan') {this.view = {x0: v.x0 - dx, x1: v.x1 - dx, y0: v.y0 + dy, y1: v.y1 + dy}; this.cv.style.cursor = 'grabbing'; this.changed()}
+    else if (d.tool === 'box') {d.box = [d.px, d.py, px, py]; this.request()}
+    else if (d.tool === 'select') {const x = this.px2x(Math.max(f.L, Math.min(f.L + f.w, px))); this.sel = {x0: Math.min(d.x, x), x1: Math.max(d.x, x)}; this.changed()}
+    else if (d.tool === 'pin') {d.moved = false}
+  }
+  up(e, cancel) {
+    this.ptr.delete(e.pointerId); const d = this.drag; if (!d) return;
+    if (d.pinch) {if (this.ptr.size < 2) this.drag = null; return}
+    this.drag = null; if (cancel) return;
+    if (d.tool === 'box' && d.box) {const [a, b, c, q] = d.box; if (Math.abs(c - a) > 6 && Math.abs(q - b) > 6) {this.view = {x0: this.px2x(Math.min(a, c)), x1: this.px2x(Math.max(a, c)), y0: this.py2y(Math.max(b, q)), y1: this.py2y(Math.min(b, q))}; this.changed()} else this.request()}
+    else if (!d.moved && d.z === 'plot') {
+      if (d.tool === 'select') {this.sel = null; this.changed()}
+      else if (d.tool === 'pin') {const h = this.nearest(d.px, d.py, 30); if (h) {const i = this.pins.findIndex(p => p.s === h.s && p.p === h.p); if (i >= 0) this.pins.splice(i, 1); else this.pins.push(h)} this.changed()}
+    }
+  }
+  wheel(e) {
+    if (!this.fr) return; e.preventDefault(); const [px, py] = this.pos(e), z = this.zone(px, py);
+    const f = Math.exp(Math.max(-1, Math.min(1, e.deltaY * (e.deltaMode ? 30 : 1) * .0015)));
+    this.zoom(f, z === 'x' ? 'x' : z === 'y' ? 'y' : e.shiftKey ? 'x' : e.altKey ? 'y' : 'xy', px, py);
+  }
+  // nearest hoverable point to a pixel position, within lim pixels
+  nearest(px, py, lim = 40) {
+    const f = this.fr; if (!f) return null; let best = null, bd = lim * lim;
+    for (const s of this.spec.series) {
+      if (!s.hover || !s.pts || s.hidden) continue; const xk = s.x || 'x', yk = s.y || 'y', P = s.pts;
+      const test = p => {const y = p[yk]; if (y == null || !isFinite(y)) return; const dx = this.X(p[xk]) - px, dy = this.Y(y) - py, d2 = dx * dx + dy * dy; if (d2 < bd) {bd = d2; best = {s, p}}};
+      if (s.type === 'line') {const x = this.px2x(px), i = lowerBound(P, x, xk), span = Math.max(2, Math.ceil(P.length / f.w * 12)); for (let k = Math.max(0, i - span); k < Math.min(P.length, i + span); k++) test(P[k])}
+      else for (const p of P) test(p);
+    }
+    return best;
+  }
+  draw() {
+    const {g, W, H} = prep(this.cv); const o = this.o, sp = this.spec;
+    this.autoV = sp.auto ? sp.auto() : null; const v = this.cur(); this.fr = null;
+    if (!v || !(v.x1 > v.x0) || !(v.y1 > v.y0)) return;
+    const L = o.L, T = o.T, w = W - L - o.R, h = H - T - o.B; if (w < 20 || h < 20) return;
+    const fr = this.fr = {...v, L, T, w, h};
+    this.X = x => L + (x - v.x0) / (v.x1 - v.x0) * w; this.Y = y => T + (v.y1 - y) / (v.y1 - v.y0) * h;
+    const X = this.X, Y = this.Y;
+    // grid and axis labels
+    g.strokeStyle = col('--line'); g.fillStyle = col('--ink2'); g.lineWidth = 1; g.textAlign = 'right'; g.textBaseline = 'middle';
+    const ys = nice(v.y1 - v.y0, h < 260 ? 4 : 6), yd = Math.max(0, -Math.floor(Math.log10(ys) + 1e-9));
+    for (let k = Math.ceil(v.y0 / ys); k * ys <= v.y1 + 1e-12; k++) {const y = Math.round(Y(k * ys)) + .5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + w, y); g.stroke(); g.fillText((k * ys).toFixed(Math.min(6, yd)).replace(/^-(0\.?0*)$/, '$1') + o.yu, L - 6, y)}
+    const xs = nice(v.x1 - v.x0, w < 420 ? 4 : 8), xd = Math.max(0, -Math.floor(Math.log10(xs) + 1e-9));
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    for (let k = Math.ceil(v.x0 / xs); k * xs <= v.x1 + 1e-12; k++) {const x = Math.round(X(k * xs)) + .5; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + h); g.stroke(); g.fillText((k * xs).toFixed(Math.min(6, xd)).replace(/^-(0\.?0*)$/, '$1') + o.xu, x, T + h + 7)}
+    g.strokeStyle = col('--ink2'); g.strokeRect(L + .5, T + .5, w - 1, h - 1);
+    if (v.y0 < 0 && v.y1 > 0) {const y = Math.round(Y(0)) + .5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + w, y); g.stroke()}
+    g.save(); g.beginPath(); g.rect(L, T, w, h); g.clip();
+    for (const s of sp.series) if (!s.hidden) this.drawSeries(g, s, fr);
+    if (this.sel) {const a = X(this.sel.x0), b = X(this.sel.x1); g.fillStyle = col('--green'); g.globalAlpha = .1; g.fillRect(a, T, b - a, h); g.globalAlpha = 1; g.strokeStyle = col('--green'); g.setLineDash([5, 4]); g.beginPath(); g.moveTo(a + .5, T); g.lineTo(a + .5, T + h); g.moveTo(b - .5, T); g.lineTo(b - .5, T + h); g.stroke(); g.setLineDash([])}
+    const an = this.analysis();
+    if (an?.fit) {const F = FITS[an.fit.kind]; g.strokeStyle = col('--fit'); g.lineWidth = 2.5; g.setLineDash([7, 4]); g.beginPath(); let on = false; const a = Math.max(v.x0, an.x0), b = Math.min(v.x1, an.x1); for (let i = 0; i <= 300; i++) {const x = a + (b - a) * i / 300, y = F.f(an.fit.p, x); if (!isFinite(y)) {on = false; continue} on ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); on = true} g.stroke(); g.setLineDash([])}
+    if (this.drag?.box) {const [a, b, c, q] = this.drag.box; g.strokeStyle = col('--ink'); g.setLineDash([4, 3]); g.strokeRect(Math.min(a, c) + .5, Math.min(b, q) + .5, Math.abs(c - a), Math.abs(q - b)); g.setLineDash([])}
+    g.restore();
+    for (const pin of this.pins) this.label(g, pin, fr, true);
+    if (this.hover && !this.drag) {
+      const [hx, hy] = this.hover, near = this.nearest(hx, hy);
+      g.strokeStyle = col('--ink2'); g.globalAlpha = .5; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(Math.round(hx) + .5, T); g.lineTo(Math.round(hx) + .5, T + h); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+      if (near) this.label(g, near, fr, false);
+      else this.box(g, hx, hy, [`${this.o.xn || 'x'} ${this.px2x(hx).toPrecision(5)}${o.xu}`, `${this.o.yn || 'y'} ${this.py2y(hy).toPrecision(4)}${o.yu}`], fr, col('--ink2'));
+    }
+  }
+  drawSeries(g, s, fr) {
+    const X = this.X, Y = this.Y, xk = s.x || 'x', yk = s.y || 'y', c = s.color;
+    if (s.type === 'band') {g.fillStyle = c; g.globalAlpha = s.alpha ?? 1; g.fillRect(X(s.x0), fr.T, X(s.x1) - X(s.x0), fr.h); g.globalAlpha = 1}
+    else if (s.type === 'fn') {g.strokeStyle = c; g.lineWidth = s.width || 2; g.beginPath(); for (let i = 0; i <= 400; i++) {const x = fr.x0 + (fr.x1 - fr.x0) * i / 400, y = s.f(x); i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))} g.stroke()}
+    else if (s.type === 'dots') {g.globalAlpha = s.alpha ?? .7; for (const p of s.pts) {const x = p[xk], y = p[yk]; if (x < fr.x0 || x > fr.x1 || y < fr.y0 || y > fr.y1) continue; g.fillStyle = s.colorOf ? s.colorOf(p) : c; g.beginPath(); g.arc(X(x), Y(y), s.r || 2.2, 0, 7); g.fill()} g.globalAlpha = 1}
+    else if (s.type === 'point') {if (s.stem != null) {g.strokeStyle = c; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(s.px), Y(s.stem)); g.lineTo(X(s.px), Y(s.py)); g.stroke()} g.fillStyle = c; g.beginPath(); g.arc(X(s.px), Y(s.py), 5.5, 0, 7); g.fill()}
+    else if (s.type === 'vlines') {g.setLineDash([4, 4]); g.strokeStyle = c; g.fillStyle = c; g.lineWidth = 1; g.textAlign = 'left'; g.textBaseline = 'top'; for (const m of s.items) {if (m.x < fr.x0 || m.x > fr.x1) continue; const x = Math.round(X(m.x)) + .5; g.beginPath(); g.moveTo(x, fr.T); g.lineTo(x, fr.T + fr.h); g.stroke(); g.fillText(m.label, x + 4, fr.T + 4)} g.setLineDash([])}
+    else if (s.type === 'line') {
+      const P = s.pts; if (!P.length) return;
+      let i0 = Math.max(0, lowerBound(P, fr.x0, xk) - 1), i1 = Math.min(P.length, lowerBound(P, fr.x1, xk) + 1);
+      const n = i1 - i0; g.strokeStyle = c; g.lineWidth = s.width || 1.5; g.lineJoin = 'round'; g.beginPath();
+      if (n > fr.w * 2) {   // many points: draw the min–max of each pixel column
+        let col0 = -1, mn = 0, mx = 0, first = true;
+        const flush = () => {if (col0 < 0) return; const x = fr.L + col0 + .5; if (first) {g.moveTo(x, Y(mx)); first = false} else g.lineTo(x, Y(mx)); g.lineTo(x, Y(mn))};
+        for (let i = i0; i < i1; i++) {const y = P[i][yk]; if (y == null) continue; const cx = Math.floor(X(P[i][xk]) - fr.L); if (cx !== col0) {flush(); col0 = cx; mn = mx = y} else {if (y < mn) mn = y; if (y > mx) mx = y}}
+        flush(); g.stroke();
+      } else {
+        let on = false; for (let i = i0; i < i1; i++) {const y = P[i][yk]; if (y == null) {on = false; continue} const px = X(P[i][xk]), py = Y(y); on ? g.lineTo(px, py) : g.moveTo(px, py); on = true} g.stroke();
+        if (n < fr.w / 5) {g.fillStyle = c; for (let i = i0; i < i1; i++) {const y = P[i][yk]; if (y == null) continue; g.beginPath(); g.arc(X(P[i][xk]), Y(y), Math.min(3.5, (s.width || 1.5) + 1), 0, 7); g.fill()}}
+      }
+    }
+  }
+  label(g, hit, fr, pinned) {
+    const x = this.X(hit.p[hit.s.x || 'x']), y = this.Y(hit.p[hit.s.y || 'y']);
+    if (x < fr.L - 1 || x > fr.L + fr.w + 1 || y < fr.T - 1 || y > fr.T + fr.h + 1) return;
+    g.fillStyle = hit.s.color; g.strokeStyle = col('--bg'); g.lineWidth = 2; g.beginPath(); g.arc(x, y, pinned ? 5 : 4.5, 0, 7); g.fill(); g.stroke();
+    this.box(g, x, y, hit.s.tip ? hit.s.tip(hit.p) : [String(hit.p[hit.s.y || 'y'])], fr, hit.s.color, pinned);
+  }
+  box(g, x, y, lines, fr, accent, pinned) {
+    g.font = '12px Inter, system-ui, sans-serif'; const pad = 6, lh = 16, bw = Math.max(...lines.map(l => g.measureText(l).width)) + pad * 2, bh = lines.length * lh + pad * 2 - 4;
+    let bx = x + 12, by = y - bh - 10; if (bx + bw > fr.L + fr.w) bx = x - bw - 12; if (by < fr.T) by = y + 12; if (by + bh > fr.T + fr.h) by = fr.T + fr.h - bh;
+    g.fillStyle = col('--bg'); g.strokeStyle = accent; g.lineWidth = pinned ? 1.5 : 1; g.beginPath(); g.roundRect(bx, by, bw, bh, 6); g.fill(); g.stroke();
+    g.fillStyle = col('--ink'); g.textAlign = 'left'; g.textBaseline = 'top'; lines.forEach((l, i) => g.fillText(l, bx + pad, by + pad + i * lh - 1));
+  }
+  // statistics and fit for the primary series, over the selection (or the visible range)
+  analysis() {
+    const s = this.spec.series.find(q => q.primary && !q.hidden && q.pts); if (!s || !this.fr) {this.an = null; return null}
+    const r = this.sel || {x0: this.fr.x0, x1: this.fr.x1}, xk = s.x || 'x', yk = s.y || 'y', P = s.pts;
+    const keyA = [s.id, yk, r.x0, r.x1, this.fitKind].join('|'), keyD = P.length + '|' + (P.length && P[P.length - 1][xk]);
+    const keyF = [s.id, yk, this.fitKind, this.sel?.x0, this.sel?.x1].join('|'), now = performance.now();
+    if (this.an && keyF === this.anKeyF) {
+      if (keyA === this.anKey && keyD === this.anKeyD) return this.an;
+      const wait = (this.spec.live ? 400 : 150) - (now - this.anT);   // recompute at most a few times a second while data or view keep changing
+      if (wait > 0) {clearTimeout(this.anTimer); this.anTimer = setTimeout(() => this.request(), wait + 5); return this.an}
+    }
+    const xs = [], ys = [];
+    if (s.type === 'line') {for (let i = lowerBound(P, r.x0, xk); i < P.length && P[i][xk] <= r.x1; i++) if (P[i][yk] != null) {xs.push(P[i][xk]); ys.push(P[i][yk])}}
+    else {const q = P.filter(p => p[xk] >= r.x0 && p[xk] <= r.x1 && (!s.usable || s.usable(p))).sort((a, b) => a[xk] - b[xk]); for (const p of q) {xs.push(p[xk]); ys.push(p[yk])}}
+    const st = stats(xs, ys); let fit = null;
+    if (this.fitKind && xs.length > 2) {const t0 = performance.now(); fit = runFit(this.fitKind, xs, ys); this.fitMs = performance.now() - t0}
+    this.an = st ? {...st, series: s, sel: !!this.sel, x0: st.x0, x1: st.x1, fit} : null; this.anKey = keyA; this.anKeyD = keyD; this.anKeyF = keyF; this.anT = performance.now();
+    return this.an;
+  }
+}
+function lowerBound(P, x, k) {let lo = 0, hi = P.length; while (lo < hi) {const m = (lo + hi) >> 1; if (P[m][k] < x) lo = m + 1; else hi = m} return lo}
+
+
+/* ---------- resolution ---------- */
+const RES = {'0.1': 1, '0.01': 2, '0.001': 3, full: 4};
+let resKey = RES[store.get('fl.res', '0.01')] ? store.get('fl.res', '0.01') : '0.01';
+const rdec = () => RES[resKey];
+const rr = v => v == null || resKey === 'full' ? v : +v.toFixed(rdec());
+function setRes(k) {
+  resKey = k; store.set('fl.res', k);
+  for (const b of document.querySelectorAll('#resSeg button')) b.setAttribute('aria-pressed', b.dataset.r === k);
+  $('#resNote').textContent = k === 'full' ? 'Full keeps every step the sensor makes (about 0.002 N), shown to 4 decimals.' : `Force is rounded to ${k} N in the readouts, the graph and the CSV file.`;
+  schedule();
+}
+const num = v => {if (v == null || !isFinite(v)) return '–'; const a = Math.abs(v); return a !== 0 && (a >= 1e5 || a < 1e-3) ? v.toExponential(3).replace('e', '×10^') : (+v.toPrecision(5)).toString()};
+
+/* ---------- graphs ---------- */
 const cvC = $('#cvCal'), cvT = $('#cvTr'); let raf = 0;
 const probe = document.createElement('i'); probe.style.display = 'none'; document.body.appendChild(probe);
 const col = n => {probe.style.color = `var(${n})`; return getComputedStyle(probe).color};
 const schedule = () => {if (!raf) raf = requestAnimationFrame(() => {raf = 0; drawAll()})};
 function prep(cv) {const W = cv.clientWidth, H = cv.clientHeight, d = devicePixelRatio || 1; if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) {cv.width = Math.round(W * d); cv.height = Math.round(H * d)} const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); g.font = '12px Inter, system-ui, sans-serif'; return {g, W, H}}
 function nice(range, n) {const r = range / n, p = 10 ** Math.floor(Math.log10(r)), f = r / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p}
-function axes(g, W, H, L, B, x0, x1, y0, y1, xu, yu) {
-  const R = 12, T = 30, X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
-  g.strokeStyle = col('--line'); g.fillStyle = col('--ink2'); g.lineWidth = 1; g.textAlign = 'right'; g.textBaseline = 'middle';
-  const ys = nice(y1 - y0, H < 320 ? 4 : 6); for (let v = Math.ceil(y0 / ys) * ys; v <= y1; v += ys) {const y = Math.round(Y(v)) + .5; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText((Math.abs(v) < 1e-9 ? 0 : +v.toFixed(3)) + yu, L - 6, y)}
-  g.strokeStyle = col('--ink2'); const y0p = Math.round(Y(0)) + .5; if (y0 < 0 && y1 > 0) {g.beginPath(); g.moveTo(L, y0p); g.lineTo(W - R, y0p); g.stroke()}
-  const xs = nice(x1 - x0, W < 520 ? 4 : 8); g.textAlign = 'center'; g.textBaseline = 'top'; for (let v = Math.ceil(x0 / xs) * xs; v <= x1; v += xs) g.fillText(+v.toFixed(2) + xu, X(v), H - B + 6);
-  return {X, Y, T, R};
-}
-function drawCal() {
-  const {g, W, H} = prep(cvC);
-  const src = S.mode === 'cal' && !S.cal?.finished ? S.cal?.an : (S.draft || calib?.view || null);
-  const smp = src ? src.smp : null;
+const chartC = new Chart(cvC, {T: 30, xu: '°', yu: ' N', xn: 'tilt', yn: 'force'});
+const chartT = new Chart(cvT, {T: 28, xu: ' s', yu: ' N', xn: 't', yn: 'force'});
+chartT.onChange = () => {S.anDirty = true};
+const calPts = {src: null, n: -1, pts: []};
+function calSpec() {
+  const live = S.mode === 'cal' && !S.cal?.finished, src = live ? S.cal?.an : (S.draft || calib?.view || null);
   const model = src?.M ? {M: src.M, lo: src.lo, hi: src.hi} : calib ? {M: calib.M, lo: calib.lo, hi: calib.hi} : null;
-  const pts = src && smp ? smp.slice(0, src.th.length).map((s, i) => ({x: src.th[i], y: s.F, ok: src.ok[i]})) : (calib?.raw.bins || []).map(b => ({x: b.from + 5, y: b.meas, ok: true, bin: true}));
-  const lv = S.live?.th != null ? {x: S.live.th, y: S.live.F} : null;
-  $('#calEmpty').classList.toggle('hide', !!(pts.length || model || lv));
-  if (!pts.length && !model && !lv) return;
-  let x0 = Math.min(-30, ...(model ? [model.lo] : []), ...pts.map(p => p.x), ...(lv ? [lv.x] : [])) - 10, x1 = Math.max(30, ...(model ? [model.hi] : []), ...pts.map(p => p.x), ...(lv ? [lv.x] : [])) + 10;
-  x0 = Math.max(-180, Math.floor(x0 / 10) * 10); x1 = Math.min(180, Math.ceil(x1 / 10) * 10);
-  const ys = pts.map(p => p.y).concat(lv ? [lv.y] : []); if (model) for (let x = x0; x <= x1; x += 5) ys.push(zeroAt(model.M, x));
-  let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = (y1 - y0) * .1 + .03; y0 -= pad; y1 += pad;
-  if (model) {const Xs = x => 58 + (x - x0) / (x1 - x0) * (W - 70); g.fillStyle = col('--mist'); g.fillRect(Xs(model.lo), 30, Xs(model.hi) - Xs(model.lo), H - 56)}
-  const {X, Y} = axes(g, W, H, 58, 26, x0, x1, y0, y1, '°', ' N');
-  for (const p of pts) {g.fillStyle = p.ok ? col('--ink2') : col('--raw'); g.globalAlpha = p.ok ? .7 : .45; g.beginPath(); g.arc(X(p.x), Y(p.y), p.bin ? 4 : 2.2, 0, 7); g.fill()}
-  g.globalAlpha = 1;
-  if (model) {g.strokeStyle = col('--green'); g.lineWidth = 2.5; g.beginPath(); for (let x = x0; x <= x1; x += .5) {const px = X(x), py = Y(zeroAt(model.M, x)); x === x0 ? g.moveTo(px, py) : g.lineTo(px, py)} g.stroke()}
-  if (lv) {const px = X(lv.x), py = Y(lv.y); if (model) {const zy = Y(zeroAt(model.M, lv.x) + (S.mode === 'measure' ? S.meas?.shift || 0 : 0)); g.strokeStyle = col('--live'); g.lineWidth = 1.5; g.beginPath(); g.moveTo(px, zy); g.lineTo(px, py); g.stroke()}
-    g.fillStyle = col('--live'); g.beginPath(); g.arc(px, py, 5.5, 0, 7); g.fill()}
+  if (calPts.src !== src || calPts.n !== (src?.th.length ?? -1)) {
+    calPts.src = src; calPts.n = src?.th.length ?? -1;
+    calPts.pts = src ? src.smp.slice(0, src.th.length).map((s, i) => ({x: src.th[i], y: s.F, ok: src.ok[i], why: src.why?.[i] || ''})) : (calib?.raw.bins || []).map(b => ({x: b.from + 5, y: b.meas, ok: true, bin: b.n}));
+  }
+  const pts = calPts.pts, lv = S.live?.th != null ? {x: S.live.th, y: S.live.F} : null;
+  const tip = p => [`tilt ${p.x.toFixed(1)}°`, `force ${fmt(p.y, 3)} N`].concat(p.bin ? [`average of ${p.bin} points`] : model ? [`curve ${fmt(zeroAt(model.M, p.x), 3)} N`] : [], p.ok ? [] : [p.why === 'fast' ? 'not used: turned too fast' : 'not used: jerked']);
+  const series = [];
+  if (model) series.push({type: 'band', x0: model.lo, x1: model.hi, color: col('--mist')});
+  series.push({id: 'rej', type: 'dots', pts: pts.filter(p => !p.ok), color: col('--raw'), alpha: .5, hover: true, tip});
+  series.push({id: 'used', type: 'dots', pts: pts.filter(p => p.ok), color: col('--ink2'), r: pts[0]?.bin ? 4 : 2.2, hover: true, tip});
+  if (model) series.push({type: 'fn', f: x => zeroAt(model.M, x), color: col('--green'), width: 2.5});
+  if (lv) series.push({type: 'point', px: lv.x, py: lv.y, stem: model ? zeroAt(model.M, lv.x) + (S.mode === 'measure' ? S.meas?.shift || 0 : 0) : null, color: col('--live')});
   $('#calTitle').textContent = src && src === calib?.view ? 'Saved calibration: every point it was fitted to' : src || !calib ? 'Force with nothing attached, against tilt' : 'Saved calibration: dots are 10° averages';
+  return {series, empty: !pts.length && !model && !lv, auto: () => {
+    if (!pts.length && !model && !lv) return null;
+    let x0 = Math.min(-30, ...(model ? [model.lo] : []), ...pts.map(p => p.x), ...(lv ? [lv.x] : [])) - 10, x1 = Math.max(30, ...(model ? [model.hi] : []), ...pts.map(p => p.x), ...(lv ? [lv.x] : [])) + 10;
+    x0 = Math.max(-180, Math.floor(x0 / 10) * 10); x1 = Math.min(180, Math.ceil(x1 / 10) * 10);
+    const ys = pts.map(p => p.y).concat(lv ? [lv.y] : []); if (model) for (let x = x0; x <= x1; x += 5) ys.push(zeroAt(model.M, x));
+    const y0 = Math.min(...ys), y1 = Math.max(...ys), pad = (y1 - y0) * .1 + .03; return {x0, x1, y0: y0 - pad, y1: y1 + pad};
+  }};
+}
+function drawCal() {const sp = chartC.spec = calSpec(); $('#calEmpty').classList.toggle('hide', !sp.empty); chartC.draw()}
+const shownRun = () => S.mode === 'measure' ? S.meas : (S.shown || S.meas);
+function traceSpec() {
+  const R = shownRun(), P = R?.pts || [], mode = $('#ySel').value, tilt = mode === 'tilt', d = rdec();
+  Object.assign(chartT.o, tilt ? {yu: '°', yn: 'tilt'} : {yu: ' N', yn: 'force'});
+  const tip = p => [`t ${p.t.toFixed(3)} s`, `force ${p.cor == null ? '–' : fmt(p.cor, d)} N`, `raw ${fmt(p.raw, d)} N`].concat(p.th != null ? [`tilt ${p.th.toFixed(1)}°`] : []);
+  const series = [];
+  if (mode === 'both' || mode === 'raw') series.push({id: 'raw', type: 'line', pts: P, x: 't', y: 'raw', color: col('--raw'), width: 1.2, hover: true, primary: mode === 'raw', tip});
+  if (mode === 'both' || mode === 'force') series.push({id: 'cor', type: 'line', pts: P, x: 't', y: 'cor', color: col('--green'), width: 2, hover: true, primary: true, tip});
+  if (tilt) series.push({id: 'th', type: 'line', pts: P, x: 't', y: 'th', color: col('--live'), width: 1.8, hover: true, primary: true, tip});
+  if (R?.mk?.length) series.push({type: 'vlines', items: R.mk.map(m => ({x: m.t, label: m.label})), color: col('--ink')});
+  const keys = series.filter(s => s.type === 'line').map(s => s.y);
+  return {series, live: S.mode === 'measure', auto: () => {
+    if (!P.length) return null;
+    const tEnd = P[P.length - 1].t; let x0 = 0, x1 = Math.max(tEnd, 1);
+    if (S.mode === 'measure' && S.span) {x0 = Math.max(0, tEnd - S.span); x1 = Math.max(x0 + S.span, tEnd)}
+    let lo = tilt ? Infinity : 0, hi = tilt ? -Infinity : 0;
+    for (let i = Math.max(0, lowerBound(P, x0, 't') - 1); i < P.length; i++) for (const k of keys) {const y = P[i][k]; if (y == null) continue; if (y < lo) lo = y; if (y > hi) hi = y}
+    if (!isFinite(lo)) {lo = -1; hi = 1}
+    const pad = (hi - lo) * .08 + (tilt ? 2 : .05); return {x0, x1, y0: lo - pad, y1: hi + pad};
+  }};
 }
 function drawTrace() {
-  const {g, W, H} = prep(cvT); const all = S.meas?.pts || [];
-  $('#trEmpty').classList.toggle('hide', all.length > 0); if (!all.length) return;
-  const tEnd = all[all.length - 1].t, t0 = S.span ? Math.max(0, tEnd - S.span) : 0, t1 = S.span ? Math.max(t0 + S.span, tEnd) : Math.max(tEnd, 1);
-  let i = 0; while (i < all.length && all[i].t < t0) i++; const pts = all.slice(i);
-  let lo = 0, hi = 0; for (const p of pts) {lo = Math.min(lo, p.cor, p.raw); hi = Math.max(hi, p.cor, p.raw)} const pad = (hi - lo) * .08 + .05;
-  const {X, Y, T} = axes(g, W, H, 50, 26, t0, t1, lo - pad, hi + pad, ' s', ' N');
-  const step = Math.max(1, Math.floor(pts.length / (W * 2)));
-  const line = (key, c, w) => {g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'round'; g.beginPath(); pts.forEach((p, k) => {if (k % step && k !== pts.length - 1) return; k ? g.lineTo(X(p.t), Y(p[key])) : g.moveTo(X(p.t), Y(p[key]))}); g.stroke()};
-  line('raw', col('--raw'), 1.2); line('cor', col('--green'), 2);
-  g.setLineDash([4, 4]); g.strokeStyle = col('--ink'); g.fillStyle = col('--ink'); g.textAlign = 'left'; g.textBaseline = 'top';
-  for (const m of S.meas.mk) {if (m.t < t0) continue; const x = Math.round(X(m.t)) + .5; g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - 26); g.stroke(); g.fillText(m.label, x + 4, T + 2)}
-  g.setLineDash([]);
+  chartT.spec = traceSpec(); const R = shownRun();
+  $('#trEmpty').classList.toggle('hide', !!R?.pts.length);
+  $('#trTitle').textContent = R ? (S.mode !== 'measure' && S.shown ? `Saved run ${R.name}` : `Run ${R.name}`) : '';
+  $('#viewHint').classList.toggle('hide', !(chartT.view && S.mode === 'measure'));
+  for (const b of document.querySelectorAll('#legTr [data-k]')) b.classList.toggle('hide', !chartT.spec.series.some(s => s.id === b.dataset.k));
+  $('#legFit').classList.toggle('hide', !chartT.fitKind);
+  chartT.draw();
+  if (S.anDirty || chartT.an !== S.anShown) {S.anDirty = false; S.anShown = chartT.an; renderAnalysis(); if (!$('#tbBody').classList.contains('hide')) renderTable()}
+}
+
+/* ---------- analysis panel and table ---------- */
+function renderAnalysis() {
+  const an = chartT.an, el = $('#anStats'), mode = $('#ySel').value, yu = mode === 'tilt' ? '°' : 'N', d = mode === 'tilt' ? 2 : rdec();
+  if (!an) {el.textContent = ''; $('#anRange').textContent = shownRun()?.pts.length ? 'No points in view.' : 'No data yet.'; $('#fitOut').textContent = ''; return}
+  $('#anRange').textContent = `${an.sel ? 'Selection' : 'Visible range'}: ${an.x0.toFixed(3)} s to ${an.x1.toFixed(3)} s (${(an.x1 - an.x0).toFixed(3)} s) of ${an.series.id === 'cor' ? 'force' : an.series.id === 'raw' ? 'raw force' : 'tilt'}`;
+  $('#selClr').classList.toggle('hide', !an.sel);
+  kv('#anStats', [['Points', String(an.n)], ['Mean', `${fmt(an.mean, d + 1)} ${yu}`], ['Minimum', `${fmt(an.min, d)} ${yu} at ${an.xmin.toFixed(3)} s`], ['Maximum', `${fmt(an.max, d)} ${yu} at ${an.xmax.toFixed(3)} s`],
+    ['Std deviation', `${an.sd.toFixed(d + 1)} ${yu}`]].concat(mode === 'tilt' ? [] : [['Area (impulse)', `${fmt(an.area, 4)} N·s`]]));
+  const out = $('#fitOut'); out.textContent = ''; const f = an.fit; if (!chartT.fitKind) return;
+  if (!f) {const p = document.createElement('p'); p.className = 'note err'; p.textContent = 'This curve could not be fitted to these points.'; out.appendChild(p); return}
+  const F = FITS[f.kind], eq = document.createElement('div'); eq.className = 'eq';
+  let p = f.p.slice(), text = F.eq;
+  if (f.kind === 'exponential' && p[0] && Math.abs(Math.log10(Math.abs(p[0]))) > 6) {const x0 = an.x0; p[0] = p[0] * Math.exp(p[1] * x0); text = `y = A·e^(B·(x − ${x0.toFixed(3)})) + C`}
+  eq.textContent = text.replace(/\bx\b/g, 't').replace(/^y/, mode === 'tilt' ? 'θ' : 'F'); out.appendChild(eq);
+  const k = document.createElement('div'); k.className = 'kv'; k.id = 'fitKv'; out.appendChild(k);
+  kv('#fitKv', F.names.map((n, i) => [n, num(p[i]) + (f.se ? ` ± ${num(f.se[i])}` : '')]).concat([['R²', f.r2.toFixed(5)], ['RMSE', `${num(f.rmse)} ${yu}`], ['Points', String(f.n)]]));
+  if (f.kind === 'linear') {const q = document.createElement('p'); q.className = 'cap'; q.textContent = `Slope ${num(p[0])} ${yu}/s.`; out.appendChild(q)}
+  if (f.kind === 'sine') {const q = document.createElement('p'); q.className = 'cap'; q.textContent = `Period ${num(2 * Math.PI / p[1])} s, frequency ${num(p[1] / 2 / Math.PI)} Hz. C is in radians.`; out.appendChild(q)}
+}
+function renderTable() {
+  const R = shownRun(), P = R?.pts || [], tb = $('#tbl tbody'), v = chartT.sel || chartT.fr; tb.textContent = '';
+  if (!v) {$('#tbNote').textContent = 'No data yet.'; return}
+  let i = lowerBound(P, v.x0, 't'); const rows = [], d = rdec();
+  for (; i < P.length && P[i].t <= v.x1 && rows.length < 2000; i++) rows.push(P[i]);
+  $('#tbNote').textContent = `${rows.length}${rows.length === 2000 ? '+' : ''} points ${chartT.sel ? 'in the selection' : 'in view'}${rows.length === 2000 ? ' (first 2000 shown; zoom in or select a range)' : ''}. Click a row to mark it on the graph.`;
+  const frag = document.createDocumentFragment();
+  for (const p of rows) {const tr = document.createElement('tr'); [p.t.toFixed(3), p.cor == null ? '–' : p.cor.toFixed(d), p.raw.toFixed(d), p.th == null ? '–' : p.th.toFixed(1), p.z == null ? '–' : p.z.toFixed(d)].forEach(x => {const td = document.createElement('td'); td.textContent = x; tr.appendChild(td)}); tr.onclick = () => pinPoint(p); frag.appendChild(tr)}
+  tb.appendChild(frag);
+}
+function pinPoint(p) {const s = chartT.spec.series.find(q => q.primary && q.type === 'line'); if (!s) return; if (!chartT.pins.some(q => q.p === p)) chartT.pins.push({s, p}); chartT.changed()}
+function setTool(t) {chartT.tool = t; for (const b of document.querySelectorAll('#toolSeg button')) b.setAttribute('aria-pressed', b.dataset.tool === t); $('#toolHint').textContent = {pan: 'Drag to move. Scroll to zoom (over an axis: that axis only). Drag an axis to stretch it. Double-click to fit.', box: 'Drag a rectangle to zoom into it.', select: 'Drag across the graph to select a time range for statistics and fits. Click to clear. (Shift-drag selects with any tool.)', pin: 'Click a point to pin its values; click it again to unpin.'}[t]}
+async function showRun(name) {
+  const csv = name === S.meas?.name && !S.mode ? S.meas.csv : await DB.get('runcsv', name).catch(() => null);
+  if (csv == null) {note('#runMsg', 'That run could not be read back.', true); return}
+  const pts = [], mk = [];
+  for (const line of csv.split(/\r?\n/).slice(1)) {const f = line.split(','); if (f.length < 5 || f[0] === '') continue; const t = +f[0]; pts.push({t, raw: +f[1], th: f[2] === '' ? null : +f[2], z: +f[3], cor: +f[4]}); if (f[6]) mk.push({t, label: f[6] === 'rezero' ? 'zero' : f[6]})}
+  S.shown = {name, pts, mk, peak: pts.reduce((m, p) => Math.max(m, p.cor), -Infinity)}; chartT.view = null; chartT.sel = null; chartT.pins = []; setView('meas'); S.anDirty = true; schedule();
 }
 function drawStrip() {
   const cells = [...$('#strip').querySelectorAll('i')]; const cnt = new Array(36).fill(0);
@@ -783,18 +1173,18 @@ function drawStrip() {
   const mk = $('#mark'); if (S.live?.th != null) {mk.style.display = 'block'; mk.style.left = (S.live.th + 180) / 3.6 + '%'} else mk.style.display = 'none';
 }
 function drawReadout() {
-  const L = S.live;
+  const L = S.live, d = rdec();
   $('#bigCap').textContent = L?.cor != null ? 'Force (zeroed for tilt)' : 'Force (raw, no zero curve yet)';
-  $('#big').firstChild.nodeValue = L ? fmt(L.cor ?? L.F) : '–';
+  $('#big').firstChild.nodeValue = L ? fmt(L.cor ?? L.F, d) : '–';
   $('#sTilt').textContent = L?.th != null ? L.th.toFixed(1) + '°' + (L.out ? ' (outside)' : '') : '–';
-  $('#sRaw').textContent = L ? fmt(L.F) + ' N' : '–';
-  $('#sZero').textContent = L?.z != null ? fmt(L.z) + ' N' : '–';
+  $('#sRaw').textContent = L ? fmt(L.F, d) + ' N' : '–';
+  $('#sZero').textContent = L?.z != null ? fmt(L.z, d) + ' N' : '–';
   const r = S.rate; $('#sRate').textContent = r.length > 5 && S.mode ? ((r.length - 1) / (r[r.length - 1] - r[0])).toFixed(0) : '–';
-  $('#peakMsg').textContent = S.meas?.pts.length ? `Peak ${fmt(S.meas.peak)} N` : '';
+  const R = shownRun(); $('#peakMsg').textContent = R?.pts.length ? `Peak ${fmt(R.peak, d)} N` : '';
 }
 function drawAll() {drawReadout(); drawStrip(); if (S.view === 'cal') drawCal(); else drawTrace()}
 function setView(v) {S.view = v; $('#vCal').setAttribute('aria-pressed', v === 'cal'); $('#vMeas').setAttribute('aria-pressed', v === 'meas'); $('#calView').classList.toggle('hide', v !== 'cal'); $('#measView').classList.toggle('hide', v !== 'meas'); schedule()}
-function setSpan(s) {S.span = s; $('#v20').setAttribute('aria-pressed', !!s); $('#vAll').setAttribute('aria-pressed', !s); schedule()}
+function setSpan(s) {S.span = s; $('#v20').setAttribute('aria-pressed', !!s); $('#vAll').setAttribute('aria-pressed', !s); chartT.view = null; S.anDirty = true; schedule()}
 
 /* ---------- wiring ---------- */
 window.addEventListener('error', e => log('App error: ' + (e.error?.stack || e.message), true));
@@ -834,6 +1224,18 @@ $('#tareBtn').onclick = () => {const L = S.live; if (S.meas && L?.cor != null) {
 $('#markBtn').onclick = () => {const R = S.meas; if (!R) return; R.marks++; R.pending = 'M' + R.marks; R.mk.push({t: R.pts.at(-1)?.t || 0, label: 'M' + R.marks}); schedule()};
 $('#vCal').onclick = () => setView('cal'); $('#vMeas').onclick = () => setView('meas');
 $('#v20').onclick = () => setSpan(20); $('#vAll').onclick = () => setSpan(0);
+for (const b of document.querySelectorAll('#resSeg button')) b.onclick = () => setRes(b.dataset.r);
+for (const b of document.querySelectorAll('#toolSeg button')) b.onclick = () => setTool(b.dataset.tool);
+$('#zIn').onclick = () => chartT.zoom(1 / 1.5); $('#zOut').onclick = () => chartT.zoom(1.5); $('#zFit').onclick = () => chartT.fitView();
+$('#calFit').onclick = () => chartC.fitView();
+$('#ySel').onchange = () => {chartT.view = null; chartT.pins = []; S.anDirty = true; schedule()};
+$('#fitSel').onchange = () => {chartT.fitKind = $('#fitSel').value; S.anDirty = true; schedule()};
+$('#selClr').onclick = () => {chartT.sel = null; S.anDirty = true; schedule()};
+$('#pinClr').onclick = () => {chartT.pins = []; schedule()};
+$('#tabAn').onclick = $('#tabTb').onclick = e => {const tb = e.currentTarget.id === 'tabTb'; $('#tabAn').setAttribute('aria-pressed', !tb); $('#tabTb').setAttribute('aria-pressed', tb); $('#anBody').classList.toggle('hide', tb); $('#tbBody').classList.toggle('hide', !tb); if (tb) renderTable()};
+$('#viewRun').onclick = () => $('#runHist').value && showRun($('#runHist').value);
+chartT.onChange = () => {S.anDirty = true; $('#pinClr').classList.toggle('hide', !chartT.pins.length)};
+setRes(resKey); setTool('pan');
 document.addEventListener('keydown', e => {if (S.mode === 'measure' && !e.target.matches('input,select') && (e.key === 'm' || e.key === 'M')) $('#markBtn').click()});
 window.addEventListener('beforeunload', e => {if (S.mode === 'measure' || S.mode === 'cal') {flushRows(); e.preventDefault(); e.returnValue = ''}});
 
